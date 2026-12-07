@@ -11,41 +11,41 @@
   const FIT = {
     "profile": [
       [52,0,0,0,0],
-      [53,19.37176,27.3375,26.14631,0],
-      [56,30.02697,40.01933,39.76584,0],
-      [61,38.46992,49.78351,49.15018,0],
-      [68,45.55468,57.43758,56.92709,0],
-      [79,53.80805,62.53808,60.87237,0],
-      [93,61.9968,64.70985,61.22175,0],
-      [107,65.17738,64.02186,58.79672,0],
-      [126,66.06843,59.7342,53.90752,0],
-      [146,65.81517,56.87364,46.23193,0],
-      [155,65.05666,56.06061,45.43353,1],
-      [161,63.86052,56.07768,45.94953,4],
-      [167,62.34954,56.40801,46.93195,12],
-      [175,59.79695,56.92478,49.11284,28],
-      [181,58.20471,57.23305,49.58262,42],
-      [188,56.71353,57.71114,49.95362,51],
-      [196,55.09882,58.02009,50.10599,57],
-      [205,54.0653,57.72407,50.06783,61],
-      [213,53.44072,56.63737,49.71769,62],
-      [219,52.82352,54.19338,48.04643,62],
-      [224,51.63592,50.61683,46.18066,57],
-      [227,49.30427,47.19494,42.19262,50],
-      [229,46.40563,42.88699,39.17182,31],
-      [231,41.49745,37.56097,34.12891,7],
-      [232,33.53968,30.96996,26.74958,1],
-      [232.5,23.64789,22.56424,17.11093,0],
-      [233,13.80374,13.02732,9.61958,0],
+      [53,20.093,27.337,25.63,0],
+      [56,31.227,40.019,39.11,0],
+      [61,39.774,49.784,48.403,0],
+      [68,46.87,57.438,56.089,0],
+      [79,54.844,62.538,59.976,0],
+      [93,62.486,64.71,60.36,0],
+      [107,65.318,64.022,58.147,0],
+      [126,66.08,59.734,53.851,0],
+      [146,65.815,56.874,46.656,0],
+      [155,65.057,56.061,45.882,1],
+      [161,63.861,56.078,46.351,4],
+      [167,62.35,56.408,47.253,12],
+      [175,59.797,56.925,49.304,28],
+      [181,58.205,57.233,49.673,42],
+      [188,56.714,57.711,49.924,51],
+      [196,55.099,58.02,49.927,57],
+      [205,54.065,57.724,49.699,61],
+      [213,53.441,56.637,49.184,62],
+      [219,52.824,54.193,47.423,62],
+      [224,51.636,50.617,45.519,57],
+      [227,49.304,47.195,41.528,50],
+      [229,46.406,42.887,38.514,31],
+      [231,41.497,37.561,33.485,7],
+      [232,33.54,30.97,26.183,1],
+      [232.5,23.648,22.564,16.751,0],
+      [233,13.804,13.027,9.419,0],
       [233.3,0,0,0,0],
     ],
     "earX": 39.6,
-    "earZ": -11.16,
+    "earZ": -10.72454,
     "earWidth": 16.8152,
-    "earDepth": 18.192,
-    "earHeight": 32.57216,
+    "earDepth": 17.82912,
+    "earHeight": 34.5602,
     "snoutPower": 4.5,
-    "snoutLength": 1.19814,
+    "snoutLength": 1.21628,
     "nosePlane": 90.724,
     "noseTilt": 0.0661,
     "noseWidth": 27.9,
@@ -54,33 +54,38 @@
     "noseDepth": 31.74,
     "headTilt": -0.038,
     "crownY": -4.33312,
-    "farArmForward": 13.84,
+    "earSplay": 3.6624,
+    "farEarDrop": 2.136,
+    "bellyLift": 1.806,
+    "palmSpread": 1.62,
+    "farStep": 2.044,
+    "farArmForward": 13.2352,
     "farArmDrop": 4.176,
-    "armUpperReach": 8.672,
-    "wristTurn": 0.3208,
-    "thumbReach": 8.294,
-    "shinLean": 3.31168,
+    "armUpperReach": 9.344,
+    "wristTurn": 0.28385,
+    "thumbReach": 8,
+    "shinLean": 3.60568,
     "earFarZ": 7.6,
-    "earFarScale": 0.62861,
+    "earFarScale": 0.60901,
     "tailX": -38.84,
     "eyeAngle": 0.945,
     "eyeY": 196.16,
     "eyeWidth": 6.45,
     "eyeHeight": 7.139,
-    "legSpace": 28.63,
-    "legHeight": 0.925,
-    "legZ": -2,
-    "legWidth": 9.452,
-    "toeAngle": 0.7222,
+    "legSpace": 28,
+    "legHeight": 0.92206,
+    "legZ": -2.84,
+    "legWidth": 9.32136,
+    "toeAngle": 0.7418,
     "shoeLength": 1.0104,
-    "armSpace": 59.072,
+    "armSpace": 58.74836,
     "armZ": -1.608,
-    "armY": 145.16,
-    "armLength": 1.029,
+    "armY": 146,
+    "armLength": 1.0395,
     "armSpread": 1.085,
     "armWidth": 1.0406,
     "tailZ": -65,
-    "tailY": 88.84,
+    "tailY": 89.27546,
     "tailRadius": 20.5,
     "yaw": 0.7,
     "pitch": 0.07076,
@@ -101,10 +106,7 @@
 
   function buildMesh(p) {
     const vertices = [], indices = [], parts = [];
-    function triangle(a, b, c) {
-      indices.push(a, b, c);
-
-    }
+    function triangle(a, b, c) { indices.push(a, b, c); }
     // Weld the azimuth seam and each pole before averaging adjacent triangle normals.
     function surface(rows, sides, point, omit) {
       const rings = [];
@@ -144,7 +146,10 @@
       const z = ca * (ca < 0 ? back : front) + extra * p.snoutLength * Math.pow(Math.max(0, ca), p.snoutPower);
       const dx = (Math.abs(x) - p.earX) / (p.earWidth*(x>0?p.earFarScale:1)), dz = (z - p.earZ - (x>0?p.earFarZ:0)) / p.earDepth;
       const ear = Math.exp(-0.75 * (dx*dx + dz*dz)) * smooth(185, 232, height);
-      return [x, height + p.earHeight * ear + (p.crownY + x*p.headTilt)*smooth(175,231,height), z];
+      const tip = x<0 ? -p.earSplay*ear*ear : 0;
+      const rise = p.bellyLift*(1-smooth(52,78,height));
+      return [x+tip, height + rise + (p.earHeight-(x>0?p.farEarDrop:0))*ear +
+        (p.crownY + x*p.headTilt)*smooth(175,231,height), z];
     }
     part('body', 0, [0,0,0], () => {
       // Replace the front patch with a loft into the elliptical nose. Sharing its
@@ -244,7 +249,7 @@
         center[1] + y*p.eyeHeight,
         center[2] + tangent[2]*x*p.eyeWidth + tangent[0]*(z*2.7+0.4)
       ]));
-      const hip = [side*p.legSpace,60*p.legHeight,p.legZ];
+      const hip = [side*p.legSpace,60*p.legHeight,p.legZ+(side>0?p.farStep:0)];
       // Sole, toe box and shin share a continuous surface. The feet turn slightly out.
       const boot = [[0,0,0,7],[1,9,13,7],[3,12.7,18,7],[7,14,20,7],
         [11,13.8,20,7],[15,12,17,6],[18,9.8,12,3],[20,9.3,9.5,1],[24,9,9,0],
@@ -256,14 +261,14 @@
       }));
       const shoulder = [side*p.armSpace,p.armY-(side>0?p.farArmDrop:0),p.armZ];
       // Shoulder to palm and three tapered fingertips, in shoulder-local coordinates.
-      const sleeve = [[-69,17,-1,0],[-68,17,-1,4.4],[-65,17,-1,7.3],[-59,17,-2,8.2],
+      const sleeve = [[-69,17,-1,0],[-68,17,-1,4.4],[-65,17,-1,6.3],[-59,17,-2,7.5],
         [-53,16,-3,7.4],[-48,15.7,-4.5,6.8],[-40,15,-6,6.6],[-28,13,-6.5,6.7],
         [-17,9.3,-5.6,7.1],[-8,5.6,-3.5,7.4],[-2,2,-1.5,6.7],[2,0,0,4.6],[4,0,0,0]];
       function armPoint(x,y,z) {
         const forearm=smooth(30,63,-y), twist=-side*p.wristTurn*forearm;
         const axis=side*17*p.armSpread, lateral=side*x*p.armSpread-axis;
         const reach=side>0?p.farArmForward*smooth(-2,65,-y)+p.armUpperReach*(1-forearm):0;
-        return [shoulder[0]+axis+lateral*Math.cos(twist)+z*Math.sin(twist),
+        return [shoulder[0]+axis+lateral*Math.cos(twist)+z*Math.sin(twist)+side*p.palmSpread*smooth(44,67,-y),
           shoulder[1]+y*p.armLength, shoulder[2]+z*Math.cos(twist)-lateral*Math.sin(twist)+reach];
       }
       part('arm'+side, 2, shoulder, () => {
@@ -271,7 +276,7 @@
           const [h,x,z,r] = sleeve[i];
           return armPoint(x + side*r*Math.sin(a)*p.armWidth, h, z + 1.04*r*Math.cos(a)*p.armWidth);
         });
-        for (const [x,y,z,rx,ry,rz,tilt] of [[17,-66,-4,4,7.2,4,-0.12],[18,-66.5,2,4,7.5,3.8,0.1],[15,-58.5,p.thumbReach,4,8.8,3.9,-0.55]]) {
+        for (const [x,y,z,rx,ry,rz,tilt] of [[17,-66,-4,4,7.2,4,-0.12],[18,-66.5,2,4,7.5,3.8,0.1],[12.8,-59.4,p.thumbReach,3.8,9.3,3.8,-0.55]]) {
           ball(6, 10, (u,v,w) => armPoint(x+side*rx*u, y+ry*v*Math.cos(tilt)-rz*w*Math.sin(tilt), z+ry*v*Math.sin(tilt)+rz*w*Math.cos(tilt)));
         }
       });
@@ -318,9 +323,9 @@
     }`;
   // Low-order spherical harmonics for the diffuse studio illumination, followed
   // by contact occlusion. The ink adds two broad softbox reflections.
-  const FUR_LIGHT = [0.87631, 0.00862, 0.05954, 0.05972, -0.01239, 0.00671, 0.07491, -0.02035, -0.00814, 0.03796, -0.16425, -0.16546, -0.29096, -0.20552];
-  const INK_LIGHT = [0.02554, 0.01431, 0.03522, 0.04022, 0.18000, 0.04985, 0.04353, 0.05060, -0.06110];
-  const NOSE_LIGHT = [0.08674, 0.03680, 0.04868, -0.02310, 0.18000, 0.15649, 0.03049, 0.00000, -0.03000];
+  const FUR_LIGHT = [0.87812, 0.01110, 0.06096, 0.05936, -0.01605, 0.00468, 0.07114, -0.01986, -0.00910, 0.03179, -0.16465, -0.16942, -0.29281, -0.20149];
+  const INK_LIGHT = [0.02260, 0.02151, 0.02843, 0.03751, 0.18000, 0.05380, 0.06730, 0.05233, -0.06073];
+  const NOSE_LIGHT = [0.09572, 0.03636, 0.04502, -0.03708, 0.18000, 0.15855, 0.03672, 0.00000, -0.03000];
   function coefficients(values,a,b) { return values.slice(a,b).map(v=>v.toFixed(5)).join(','); }
   const FS = `
     precision highp float;
@@ -417,7 +422,7 @@
       }
     }
     return {draw,upload,triangles:model.indices.length/3,dispose() {
-      buffers.forEach(b => gl.deleteBuffer(b)); gl.deleteProgram(program);
+      gl.useProgram(null); buffers.forEach(b => gl.deleteBuffer(b)); gl.deleteProgram(program);
     }};
   }
 
@@ -452,11 +457,14 @@
   }
 
   const contextOptions = {alpha:true, antialias:true, premultipliedAlpha:true};
+  function contextFor(canvas) {
+    return canvas.getContext('webgl',contextOptions) || canvas.getContext('experimental-webgl',contextOptions);
+  }
   let supportCache;
   function supported() {
     if (supportCache === undefined) {
       try {
-        const gl = document.createElement('canvas').getContext('webgl',contextOptions);
+        const gl = contextFor(document.createElement('canvas'));
         supportCache = !!gl;
         if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext();
       } catch (_) { supportCache = false; }
@@ -465,15 +473,33 @@
   }
 
   function mount(canvas, opts = {}) {
+    opts = opts || {};
     const poster = opts.poster;
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const media = window.matchMedia?.('(prefers-reduced-motion: reduce)') || {matches:false};
     const layers = [canvas,poster].filter(Boolean);
     const saved = layers.map(el => [el.style.opacity,el.style.transition,el.hidden]);
     let state = STATES.includes(opts.state) ? opts.state : 'idle';
     let renderer, gl, raf = 0, visible = true, alive = true, shown = false;
     let elapsed = 0, hold = 0, lastTime = null, pose = rest(), from = rest();
-    let observer, resizeObserver;
+    let observer, resizeObserver, ungroup;
+    function groupLayers() {
+      const parent = canvas.parentElement;
+      if (!poster || poster.parentElement !== parent || parent?.children.length !== 2 ||
+          !window.CSS?.supports('mix-blend-mode','plus-lighter')) return;
+      const bg = getComputedStyle(parent);
+      if (bg.backgroundImage !== 'none' || bg.backgroundColor !== 'rgba(0, 0, 0, 0)') return;
+      // Add coverage within the transparent pair. Ordinary source-over mixing
+      // drops two half-opaque silhouettes to 75% coverage at the midpoint.
+      const values = [parent.style.isolation,canvas.style.mixBlendMode,poster.style.mixBlendMode];
+      parent.style.isolation = 'isolate';
+      canvas.style.mixBlendMode = poster.style.mixBlendMode = 'plus-lighter';
+      ungroup = () => {
+        [parent.style.isolation,canvas.style.mixBlendMode,poster.style.mixBlendMode] = values;
+        ungroup = null;
+      };
+    }
     function resetLayers() {
+      ungroup?.();
       shown = false;
       canvas.style.transition = 'none'; canvas.style.opacity = '0';
       if (poster) {
@@ -481,8 +507,8 @@
       }
     }
     function reveal() {
-      if (shown) return;
       shown = true;
+      groupLayers();
       // Commit the initial zero-opacity frame before starting both CSS transitions.
       void canvas.offsetWidth;
       canvas.style.transition = poster ? 'opacity 240ms linear' : 'none';
@@ -491,7 +517,9 @@
         poster.style.transition = 'opacity 240ms linear'; poster.style.opacity = '0';
         // The first GPU submission can stall the main thread. A wall-clock timer
         // could hide the GIF before the compositor even presents the first blend.
-        if (poster.getAnimations && !poster.getAnimations().length && getComputedStyle(poster).opacity === '0') poster.hidden = true;
+        if (poster.getAnimations && !poster.getAnimations().length && getComputedStyle(poster).opacity === '0') {
+          poster.hidden = true; ungroup?.();
+        }
       }
     }
     function allowed() { return alive && visible && !document.hidden && !media.matches && renderer; }
@@ -516,20 +544,22 @@
       for (const key in pose) pose[key] = from[key]*(1-blend) + pose[key]*blend;
       renderer.draw(FIT,pose,width,height);
       if (gl.isContextLost()) return;
-      reveal();
+      if (!shown) { gl.flush(); reveal(); }
       if (state === 'land' && elapsed >= 0.86) setState('idle');
       kick();
     }
     function init() {
       resetLayers();
-      if (media.matches || !alive) return;
+      if (!alive) return;
+      if (media.matches) { if (poster) canvas.hidden = true; return; }
       if (!renderer) {
         try {
-          gl = canvas.getContext('webgl',contextOptions);
+          gl = contextFor(canvas);
           if (!gl || gl.isContextLost()) return;
           renderer = createRenderer(gl,FIT);
         } catch (_) { return; }
       }
+      canvas.hidden = false;
       elapsed = 0; hold = poster ? 0.24 : 0; lastTime = null; from = rest(); pose = rest();
       kick();
     }
@@ -542,13 +572,16 @@
       from = {...pose}; elapsed = 0; state = next; lastTime = null; kick();
     }
     function faded(event) {
-      if (event.target === poster && event.propertyName === 'opacity' && shown) poster.hidden = true;
+      if (event.target === poster && event.propertyName === 'opacity' && shown) {
+        poster.hidden = true; ungroup?.();
+      }
     }
     poster?.addEventListener('transitionend',faded);
     canvas.addEventListener('webglcontextlost',lost);
     canvas.addEventListener('webglcontextrestored',init);
     document.addEventListener('visibilitychange',visibility);
-    media.addEventListener('change',motionChanged);
+    if (media.addEventListener) media.addEventListener('change',motionChanged);
+    else media.addListener?.(motionChanged);
     if (typeof IntersectionObserver !== 'undefined') {
       visible = false;
       observer = new IntersectionObserver(entries => { visible = entries[entries.length-1].isIntersecting; visibility(); });
@@ -561,12 +594,13 @@
     init();
     const api = {setState,getState:() => state,get triangles() { return renderer?.triangles || 0; },destroy() {
       if (!alive) return;
-      alive = false; stop();
+      alive = false; stop(); ungroup?.();
       poster?.removeEventListener('transitionend',faded);
       observer?.disconnect(); resizeObserver?.disconnect();
       window.removeEventListener('resize',kick);
       document.removeEventListener('visibilitychange',visibility);
-      media.removeEventListener('change',motionChanged);
+      if (media.removeEventListener) media.removeEventListener('change',motionChanged);
+      else media.removeListener?.(motionChanged);
       canvas.removeEventListener('webglcontextlost',lost);
       canvas.removeEventListener('webglcontextrestored',init);
       if (renderer) { renderer.dispose(); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
