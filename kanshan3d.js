@@ -1,326 +1,580 @@
-/* Kanshan3D — 零依赖 WebGL 低模吉祥物（程序化建模 + flat shading）
- * 角色为原创设计「闻闻」：白色雪团小兽、圆耳、蓝围巾、小鼻子。
- * API: Kanshan3D.mount(canvas,{state}) → {setState, destroy}; Kanshan3D.supported()
- */
+/* 刘看山 · 参数化 WebGL 网格。坐标以三视图标定，+Y 向上，+Z 为鼻尖。 */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Kanshan3D = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var STATES = ['idle', 'sniff', 'run', 'land'];
-  var DPR_MAX = 2;
-  var COLORS = {
-    fur: [0.97, 0.97, 0.955], ink: [0.075, 0.075, 0.085], shine: [1, 1, 1]
+  const STATES = ['idle', 'sniff', 'run', 'land'];
+  // profile rows: height, half width, back depth, base front depth, snout extension.
+  // Model and lens are also read by the offline multi-view fitting tool.
+  const FIT = {
+    "profile": [
+      [52,0,0,0,0],
+      [53,19.37176,27.3375,26.14631,0],
+      [56,30.02697,40.01933,39.76584,0],
+      [61,38.46992,49.78351,49.15018,0],
+      [68,45.55468,57.43758,56.92709,0],
+      [79,53.80805,62.53808,60.87237,0],
+      [93,61.9968,64.70985,61.22175,0],
+      [107,65.17738,64.02186,58.79672,0],
+      [126,66.06843,59.7342,53.90752,0],
+      [146,65.81517,56.87364,46.23193,0],
+      [155,65.05666,56.06061,45.43353,1],
+      [161,63.86052,56.07768,45.94953,4],
+      [167,62.34954,56.40801,46.93195,12],
+      [175,59.79695,56.92478,49.11284,28],
+      [181,58.20471,57.23305,49.58262,42],
+      [188,56.71353,57.71114,49.95362,51],
+      [196,55.09882,58.02009,50.10599,57],
+      [205,54.0653,57.72407,50.06783,61],
+      [213,53.44072,56.63737,49.71769,62],
+      [219,52.82352,54.19338,48.04643,62],
+      [224,51.63592,50.61683,46.18066,57],
+      [227,49.30427,47.19494,42.19262,50],
+      [229,46.40563,42.88699,39.17182,31],
+      [231,41.49745,37.56097,34.12891,7],
+      [232,33.53968,30.96996,26.74958,1],
+      [232.5,23.64789,22.56424,17.11093,0],
+      [233,13.80374,13.02732,9.61958,0],
+      [233.3,0,0,0,0],
+    ],
+    "earX": 39.6,
+    "earZ": -11.16,
+    "earWidth": 16.8152,
+    "earDepth": 18.192,
+    "earHeight": 32.57216,
+    "snoutPower": 4.5,
+    "snoutLength": 1.19814,
+    "nosePlane": 90.724,
+    "noseTilt": 0.0661,
+    "noseWidth": 27.9,
+    "noseHeight": 28.778,
+    "noseY": 197.728,
+    "noseDepth": 31.74,
+    "headTilt": -0.038,
+    "crownY": -4.33312,
+    "farArmForward": 13.84,
+    "farArmDrop": 4.176,
+    "armUpperReach": 8.672,
+    "wristTurn": 0.3208,
+    "thumbReach": 8.294,
+    "shinLean": 3.31168,
+    "earFarZ": 7.6,
+    "earFarScale": 0.62861,
+    "tailX": -38.84,
+    "eyeAngle": 0.945,
+    "eyeY": 196.16,
+    "eyeWidth": 6.45,
+    "eyeHeight": 7.139,
+    "legSpace": 28.63,
+    "legHeight": 0.925,
+    "legZ": -2,
+    "legWidth": 9.452,
+    "toeAngle": 0.7222,
+    "shoeLength": 1.0104,
+    "armSpace": 59.072,
+    "armZ": -1.608,
+    "armY": 145.16,
+    "armLength": 1.029,
+    "armSpread": 1.085,
+    "armWidth": 1.0406,
+    "tailZ": -65,
+    "tailY": 88.84,
+    "tailRadius": 20.5,
+    "yaw": 0.7,
+    "pitch": 0.07076,
+    "fov": 0.13,
+    "zoom": 0.99,
+    "tx": 4,
+    "ty": -25,
   };
-  var LIGHT_DIR = norm([-0.45, 0.8, 0.65]);
-
-  // ---------- 向量 / 矩阵（列主序） ----------
-  function norm(v) { var l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
-  function ident() { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); }
-  function mul(a, b) {
-    var o = new Float32Array(16);
-    for (var c = 0; c < 4; c++) for (var r = 0; r < 4; r++) {
-      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
-    }
-    return o;
+  const TAU = Math.PI * 2;
+  function unit(a) {
+    const length = Math.hypot(...a) || 1;
+    return a.map(x => x / length);
   }
-  function T(x, y, z) { var m = ident(); m[12] = x; m[13] = y; m[14] = z; return m; }
-  function S(x, y, z) { var m = ident(); m[0] = x; m[5] = y; m[10] = z; return m; }
-  function R(axis, a) {
-    var m = ident(), c = Math.cos(a), s = Math.sin(a);
-    if (axis === 0) { m[5] = c; m[6] = s; m[9] = -s; m[10] = c; }
-    else if (axis === 1) { m[0] = c; m[2] = -s; m[8] = s; m[10] = c; }
-    else { m[0] = c; m[1] = s; m[4] = -s; m[5] = c; }
-    return m;
-  }
-  function chain() { var m = arguments[0]; for (var i = 1; i < arguments.length; i++) m = mul(m, arguments[i]); return m; }
-  function persp(fovy, asp, n, f) {
-    var t = 1 / Math.tan(fovy / 2), m = new Float32Array(16);
-    m[0] = t / asp; m[5] = t; m[10] = (f + n) / (n - f); m[11] = -1; m[14] = 2 * f * n / (n - f);
-    return m;
+  function smooth(a, b, v) {
+    const u = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return u * u * (3 - 2 * u);
   }
 
-  // ---------- 程序化几何 ----------
-  // 旋转体：profile 为 [r,y] 序列（逆时针：自下而上），按 (sx,sy,sz) 缩放、(ox,oy,oz) 平移；输出逐面法线
-  function lathe(profile, segs, sx, sy, sz, ox, oy, oz) {
-    var pos = [], nor = [];
-    sx = sx || 1; sy = sy || 1; sz = sz || 1; ox = ox || 0; oy = oy || 0; oz = oz || 0;
-    function pt(i, j) {
-      var a = j / segs * Math.PI * 2, p = profile[i];
-      return [p[0] * Math.sin(a) * sx + ox, p[1] * sy + oy, p[0] * Math.cos(a) * sz + oz];
+  function buildMesh(p) {
+    const vertices = [], indices = [], parts = [];
+    function triangle(a, b, c) {
+      indices.push(a, b, c);
+
     }
-    function tri(a, b, c, hint) {
-      var u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-      var n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-      if (Math.hypot(n[0], n[1], n[2]) < 1e-9) return; // 极点退化三角形
-      if (n[0] * hint[0] + n[1] * hint[1] + n[2] * hint[2] < 0) { n = [-n[0], -n[1], -n[2]]; }
-      n = norm(n);
-      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-      for (var k = 0; k < 3; k++) nor.push(n[0], n[1], n[2]);
+    // Weld the azimuth seam and each pole before averaging adjacent triangle normals.
+    function surface(rows, sides, point, omit) {
+      const rings = [];
+      for (let i = 0; i <= rows; i++) {
+        const ring = [], count = i === 0 || i === rows ? 1 : sides;
+        for (let j = 0; j < count; j++) {
+          ring.push(vertices.length / 6);
+          vertices.push(...point(i, TAU * j / sides), 0, 0, 0);
+        }
+        rings.push(ring);
+      }
+      for (let i = 0; i < rows; i++) {
+        const a = rings[i], b = rings[i+1];
+        for (let j = 0; j < sides; j++) {
+          if (omit && omit(i,j)) continue;
+          const k = (j+1) % sides;
+          if (a.length > 1) triangle(a[j], a[k], b[j % b.length]);
+          if (b.length > 1) triangle(a[k % a.length], b[k], b[j]);
+        }
+      }
+      return rings;
     }
-    for (var i = 0; i < profile.length - 1; i++) {
-      var dr = profile[i + 1][0] - profile[i][0], dy = profile[i + 1][1] - profile[i][1];
-      for (var j = 0; j < segs; j++) {
-        var am = (j + 0.5) / segs * Math.PI * 2;
-        var hint = [dy * Math.sin(am) / sx, -dr / sy, dy * Math.cos(am) / sz]; // 期望外法线
-        var a = pt(i, j), b = pt(i, j + 1), c = pt(i + 1, j), d = pt(i + 1, j + 1);
-        tri(a, b, c, hint); tri(b, d, c, hint);
+    function part(name, material, pivot, make) {
+      const start = indices.length;
+      make();
+      parts.push({name, material, pivot, start, count: indices.length - start});
+    }
+    function ball(rows, sides, transform) {
+      surface(rows, sides, (i, a) => {
+        const h = Math.PI * i / rows, r = Math.sin(h);
+        return transform(r * Math.sin(a), -Math.cos(h), r * Math.cos(a));
+      });
+    }
+    function bodyPoint(row, a) {
+      const [height, width, back, front, extra] = row;
+      const ca = Math.cos(a), x = width * Math.sin(a);
+      const z = ca * (ca < 0 ? back : front) + extra * p.snoutLength * Math.pow(Math.max(0, ca), p.snoutPower);
+      const dx = (Math.abs(x) - p.earX) / (p.earWidth*(x>0?p.earFarScale:1)), dz = (z - p.earZ - (x>0?p.earFarZ:0)) / p.earDepth;
+      const ear = Math.exp(-0.75 * (dx*dx + dz*dz)) * smooth(185, 232, height);
+      return [x, height + p.earHeight * ear + (p.crownY + x*p.headTilt)*smooth(175,231,height), z];
+    }
+    part('body', 0, [0,0,0], () => {
+      // Replace the front patch with a loft into the elliptical nose. Sharing its
+      // entire boundary gives the brow, cheeks and underside one smooth skin.
+      const sides = 48, flank = 6, lower = 10, upper = 22;
+      const rings = surface(p.profile.length-1, sides, (i,a) => bodyPoint(p.profile[i],a),
+        (i,j) => i>=lower && i<upper && (j<flank || j>=sides-flank));
+      const edge = [], tangents = [];
+      const index = (i,j) => rings[i][(j+sides)%sides];
+      function edgePoint(i,j,di,dj) {
+        const id=index(i,j), outer=index(i+di,j+dj);
+        edge.push(id);
+        tangents.push(unit([0,1,2].map(k=>vertices[id*6+k]-vertices[outer*6+k])));
+      }
+      for (let j=-flank; j<flank; j++) edgePoint(lower,j,-1,j===-flank?-1:0);
+      for (let i=lower; i<upper; i++) edgePoint(i,flank,i===lower?-1:0,1);
+      for (let j=flank; j> -flank; j--) edgePoint(upper,j,1,j===flank?1:0);
+      for (let i=upper; i>lower; i--) edgePoint(i,-flank,i===upper?1:0,-1);
+      const boundary = edge.map((id,j) => {
+        const [x,y,z] = vertices.slice(6*id,6*id+3);
+        const a = Math.atan2((y-p.noseY)/p.noseHeight,x/p.noseWidth);
+        return {x,y,z,c:Math.cos(a),s:Math.sin(a),direction:tangents[j]};
+      });
+      let prev=edge;
+      function band(points) {
+        const next=points.map(pos => {const id=vertices.length/6; vertices.push(...pos,0,0,0); return id;});
+        for (let j=0;j<prev.length;j++) {
+          const k=(j+1)%prev.length;
+          triangle(prev[j],prev[k],next[j % next.length]);
+          if (next.length>1) triangle(prev[k],next[k],next[j]);
+        }
+        prev=next;
+      }
+      for (let k=1;k<=5;k++) {
+        const t=k/5, blend=t*t*(3-2*t);
+        band(boundary.map(({x,y,z,c,s,direction}) => {
+          const rimX=p.noseWidth*c, rimY=p.noseY+p.noseHeight*s, rimZ=p.nosePlane+p.noseTilt*(rimY-201);
+          const tangent=t*(1-t)*(1-t)*Math.hypot(rimX-x,rimY-y,rimZ-z)*0.95;
+          return [x+(rimX-x)*blend+direction[0]*tangent,
+            y+(rimY-y)*blend+direction[1]*tangent,
+            z+(rimZ-z)*blend+direction[2]*tangent-t*t*(1-t)*(rimZ-z)];
+        }));
+      }
+      for (let k=1;k<8;k++) {
+        const a=Math.PI*k/16, r=Math.cos(a);
+        band(boundary.map(({c,s}) => {
+          const y=p.noseY+p.noseHeight*s*r;
+          return [p.noseWidth*c*r,y,p.nosePlane+p.noseTilt*(y-201)+p.noseDepth*Math.sin(a)];
+        }));
+      }
+      band([[0,p.noseY,p.nosePlane+p.noseTilt*(p.noseY-201)+p.noseDepth]]);
+      // Relax the cheek/brow join across its shared edges. Inverse edge lengths
+      // prevent the closely spaced crown rings from pulling the long cheek arcs.
+      const neighbours=new Map();
+      function connect(a,b) {
+        if (!neighbours.has(a)) neighbours.set(a,new Set());
+        neighbours.get(a).add(b);
+      }
+      for (let i=0;i<indices.length;i+=3) {
+        const a=indices[i], b=indices[i+1], c=indices[i+2];
+        connect(a,b); connect(a,c); connect(b,a); connect(b,c); connect(c,a); connect(c,b);
+      }
+      const smoothVertices=[];
+      for (const [id,adjacent] of neighbours) {
+        const i=6*id, x=vertices[i], y=vertices[i+1], z=vertices[i+2];
+        const amount=smooth(15,38,z)*(1-smooth(p.nosePlane-12,p.nosePlane,z))*
+          (1-smooth(46,55,Math.abs(x)))*smooth(143,161,y)*(1-smooth(228,236,y));
+        if (amount) smoothVertices.push({i,amount,adjacent:[...adjacent].map(k=>6*k)});
+      }
+      for (let pass=0;pass<8;pass++) {
+        const before=vertices.slice();
+        for (const {i,amount,adjacent} of smoothVertices) {
+          let dx=0,dy=0,dz=0,weight=0;
+          for (const k of adjacent) {
+            const x=before[k]-before[i], y=before[k+1]-before[i+1], z=before[k+2]-before[i+2];
+            const w=1/Math.max(0.5,Math.hypot(x,y,z));
+            dx+=w*x;dy+=w*y;dz+=w*z;weight+=w;
+          }
+          vertices[i]+=0.66*amount*dx/weight;
+          vertices[i+1]+=0.66*amount*dy/weight;
+          vertices[i+2]+=0.66*amount*dz/weight;
+        }
+      }
+    });
+    part('tail', 1, [p.tailX,p.tailY,p.tailZ+12], () => ball(9, 18, (x,y,z) =>
+      [p.tailX+x*p.tailRadius, p.tailY + y*p.tailRadius, p.tailZ + z*p.tailRadius]));
+    for (const side of [-1, 1]) {
+      const y = p.eyeY;
+      const hi = p.profile.findIndex(row => row[0] > y);
+      const lo = p.profile[hi-1], mix = (y - lo[0]) / (p.profile[hi][0] - lo[0]);
+      const row = lo.map((n,k) => n + (p.profile[hi][k] - n) * mix);
+      const angle = side*p.eyeAngle, center = bodyPoint(row, angle);
+      const left = bodyPoint(row, angle-0.002), right = bodyPoint(row, angle+0.002);
+      const tangent = unit([right[0]-left[0], 0, right[2]-left[2]]);
+      part('eye', 2, center, () => ball(7, 14, (x,y,z) => [
+        center[0] + tangent[0]*x*p.eyeWidth - tangent[2]*(z*2.7+0.4),
+        center[1] + y*p.eyeHeight,
+        center[2] + tangent[2]*x*p.eyeWidth + tangent[0]*(z*2.7+0.4)
+      ]));
+      const hip = [side*p.legSpace,60*p.legHeight,p.legZ];
+      // Sole, toe box and shin share a continuous surface. The feet turn slightly out.
+      const boot = [[0,0,0,7],[1,9,13,7],[3,12.7,18,7],[7,14,20,7],
+        [11,13.8,20,7],[15,12,17,6],[18,9.8,12,3],[20,9.3,9.5,1],[24,9,9,0],
+        [48,9.2,9.4,0],[62,9.5,9.5,0],[64,0,0,0]];
+      part('leg'+side, 2, hip, () => surface(boot.length-1, 18, (i,a) => {
+        const [h,w,d,offset] = boot[i], turn = side*p.toeAngle;
+        const x = Math.sin(a)*w*p.legWidth/9.2, z = (Math.cos(a)*d + offset)*p.shoeLength;
+        return [hip[0] - side*p.shinLean*smooth(15,62,h) + x*Math.cos(turn) + z*Math.sin(turn), h*p.legHeight, hip[2] - x*Math.sin(turn) + z*Math.cos(turn)];
+      }));
+      const shoulder = [side*p.armSpace,p.armY-(side>0?p.farArmDrop:0),p.armZ];
+      // Shoulder to palm and three tapered fingertips, in shoulder-local coordinates.
+      const sleeve = [[-69,17,-1,0],[-68,17,-1,4.4],[-65,17,-1,7.3],[-59,17,-2,8.2],
+        [-53,16,-3,7.4],[-48,15.7,-4.5,6.8],[-40,15,-6,6.6],[-28,13,-6.5,6.7],
+        [-17,9.3,-5.6,7.1],[-8,5.6,-3.5,7.4],[-2,2,-1.5,6.7],[2,0,0,4.6],[4,0,0,0]];
+      function armPoint(x,y,z) {
+        const forearm=smooth(30,63,-y), twist=-side*p.wristTurn*forearm;
+        const axis=side*17*p.armSpread, lateral=side*x*p.armSpread-axis;
+        const reach=side>0?p.farArmForward*smooth(-2,65,-y)+p.armUpperReach*(1-forearm):0;
+        return [shoulder[0]+axis+lateral*Math.cos(twist)+z*Math.sin(twist),
+          shoulder[1]+y*p.armLength, shoulder[2]+z*Math.cos(twist)-lateral*Math.sin(twist)+reach];
+      }
+      part('arm'+side, 2, shoulder, () => {
+        surface(sleeve.length-1, 14, (i,a) => {
+          const [h,x,z,r] = sleeve[i];
+          return armPoint(x + side*r*Math.sin(a)*p.armWidth, h, z + 1.04*r*Math.cos(a)*p.armWidth);
+        });
+        for (const [x,y,z,rx,ry,rz,tilt] of [[17,-66,-4,4,7.2,4,-0.12],[18,-66.5,2,4,7.5,3.8,0.1],[15,-58.5,p.thumbReach,4,8.8,3.9,-0.55]]) {
+          ball(6, 10, (u,v,w) => armPoint(x+side*rx*u, y+ry*v*Math.cos(tilt)-rz*w*Math.sin(tilt), z+ry*v*Math.sin(tilt)+rz*w*Math.cos(tilt)));
+        }
+      });
+    }
+    for (let i=0;i<indices.length;i+=3) {
+      const a=indices[i], b=indices[i+1], c=indices[i+2];
+      const ia = a * 6, ib = b * 6, ic = c * 6;
+      const ux = vertices[ib] - vertices[ia], uy = vertices[ib+1] - vertices[ia+1], uz = vertices[ib+2] - vertices[ia+2];
+      const vx = vertices[ic] - vertices[ia], vy = vertices[ic+1] - vertices[ia+1], vz = vertices[ic+2] - vertices[ia+2];
+      const nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
+      for (const offset of [ia, ib, ic]) {
+        vertices[offset+3] += nx; vertices[offset+4] += ny; vertices[offset+5] += nz;
       }
     }
-    return { pos: pos, nor: nor };
-  }
-  function ellipsoid(rings, segs, rx, ry, rz, ox, oy, oz) {
-    var prof = [];
-    for (var i = 0; i <= rings; i++) { var t = Math.PI * i / rings; prof.push([Math.sin(t), -Math.cos(t)]); }
-    return lathe(prof, segs, rx, ry, rz, ox, oy, oz);
-  }
-  function torus(R0, r0, segs, tube) {
-    var prof = [];
-    for (var i = 0; i <= tube; i++) { var t = Math.PI * 2 * i / tube - Math.PI / 2; prof.push([R0 + r0 * Math.cos(t), r0 * Math.sin(t)]); }
-    return lathe(prof, segs);
-  }
-  function disc(r, segs) {
-    var pos = [], nor = [];
-    for (var j = 0; j < segs; j++) {
-      var a = j / segs * Math.PI * 2, b = (j + 1) / segs * Math.PI * 2;
-      pos.push(0, 0, 0, Math.sin(a) * r, 0, Math.cos(a) * r, Math.sin(b) * r, 0, Math.cos(b) * r);
-      nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+    for (let i = 3; i < vertices.length; i += 6) {
+      const len = Math.hypot(vertices[i],vertices[i+1],vertices[i+2]) || 1;
+      vertices[i] /= len; vertices[i+1] /= len; vertices[i+2] /= len;
     }
-    return { pos: pos, nor: nor };
+    return {vertices: new Float32Array(vertices), indices: new Uint16Array(indices), parts};
   }
 
-  // 部件定义：name, parent, 几何, 颜色, 静态位姿 [x,y,z, rx,ry,rz]
-  // 造型依据知乎官方刘看山三视图：头身一体的白色竖长胶囊、尖耳、前突的大黑鼻、小黑点眼、细黑手臂、黑腿圆头鞋、白球尾巴
-  function buildParts() {
-    var body = lathe([[0, 0.5], [0.4, 0.52], [0.57, 0.68], [0.62, 1.05], [0.6, 1.5], [0.55, 1.9], [0.46, 2.2], [0.3, 2.36], [0, 2.4]], 16, 1, 1, 0.9);
-    var ear = lathe([[0, 0], [0.19, 0.02], [0.13, 0.16], [0, 0.36]], 5, 1, 1, 0.7);
-    var muzzle = lathe([[0, -0.02], [0.24, 0.02], [0.2, 0.22], [0.12, 0.36], [0, 0.4]], 10, 1, 1, 0.85);
-    var nose = ellipsoid(5, 10, 0.2, 0.17, 0.16);
-    var eye = ellipsoid(3, 6, 0.036, 0.046, 0.025);
-    var arm = lathe([[0, 0.03], [0.055, 0], [0.055, -0.5], [0.06, -0.58], [0, -0.6]], 6);
-    var hand = ellipsoid(3, 6, 0.08, 0.1, 0.06);
-    var leg = lathe([[0, 0.62], [0.085, 0.6], [0.085, 0.1], [0, 0.08]], 7);
-    var foot = ellipsoid(4, 8, 0.15, 0.1, 0.2, 0, 0.09, 0.05);
-    return [
-      ['root', null, null],
-      ['body', 'root', body, 'fur'],
-      ['tail', 'root', ellipsoid(5, 8, 0.19, 0.19, 0.19), 'fur', [0, 0.92, -0.58]],
-      ['armL', 'root', arm, 'ink', [-0.6, 1.42, 0.02]],
-      ['armR', 'root', arm, 'ink', [0.6, 1.42, 0.02]],
-      ['handL', 'armL', hand, 'ink', [-0.02, -0.62, 0.02]],
-      ['handR', 'armR', hand, 'ink', [0.02, -0.62, 0.02]],
-      ['footL', 'root', foot, 'ink', [-0.21, 0, 0]],
-      ['footR', 'root', foot, 'ink', [0.21, 0, 0]],
-      ['legL', 'footL', leg, 'ink'],
-      ['legR', 'footR', leg, 'ink'],
-      ['head', 'root', null, null, [0, 1.92, 0]],
-      ['earL', 'head', ear, 'fur', [-0.29, 0.3, -0.05, 0, 0, 0.32]],
-      ['earR', 'head', ear, 'fur', [0.29, 0.3, -0.05, 0, 0, -0.32]],
-      ['eyeL', 'head', eye, 'ink', [-0.34, 0.1, 0.43, 0, -0.62, 0]],
-      ['eyeR', 'head', eye, 'ink', [0.34, 0.1, 0.43, 0, 0.62, 0]],
-      ['muzzle', 'head', muzzle, 'fur', [0, -0.02, 0.36, 1.5708, 0, 0]],
-      ['nose', 'head', nose, 'ink', [0, -0.02, 0.74]],
-      ['shine', 'nose', ellipsoid(2, 5, 0.05, 0.03, 0.02), 'shine', [-0.07, 0.09, 0.11, 0.3, 0, 0]]
-    ];
+  // Camera-space softbox lighting. The nose boundary is a plane through the muzzle,
+  // as in the side elevation. All lighting and contact shading follow the surface.
+  const VS = `
+    attribute vec3 position, normal;
+    uniform vec3 pivot;
+    uniform vec4 motion; // joint angle, body lean, vertical stretch, lift
+    uniform vec2 camera, offset, frame;
+    uniform float lens;
+    varying vec3 N, P, V;
+    vec3 rotX(vec3 p,float a) {float s=sin(a), c=cos(a);return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);}
+    vec3 rotY(vec3 p,float a) {float s=sin(a), c=cos(a);return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);}
+    void main() {
+      P=position;
+      vec3 q=pivot+rotX(position-pivot,motion.x);
+      q.y*=motion.z;
+      q=rotX(q,motion.y);
+      q.y+=motion.w-130.0;
+      V=rotX(rotY(q,camera.x),camera.y);
+      vec3 n=rotX(normal,motion.x); n.y/=motion.z;
+      N=rotX(rotY(rotX(n,motion.y),camera.x),camera.y);
+      float w=1.0-lens*V.z;
+      gl_Position=vec4((V.xy+offset*w)*frame,-V.z*0.002,w);
+    }`;
+  // Low-order spherical harmonics for the diffuse studio illumination, followed
+  // by contact occlusion. The ink adds two broad softbox reflections.
+  const FUR_LIGHT = [0.87631, 0.00862, 0.05954, 0.05972, -0.01239, 0.00671, 0.07491, -0.02035, -0.00814, 0.03796, -0.16425, -0.16546, -0.29096, -0.20552];
+  const INK_LIGHT = [0.02554, 0.01431, 0.03522, 0.04022, 0.18000, 0.04985, 0.04353, 0.05060, -0.06110];
+  const NOSE_LIGHT = [0.08674, 0.03680, 0.04868, -0.02310, 0.18000, 0.15649, 0.03049, 0.00000, -0.03000];
+  function coefficients(values,a,b) { return values.slice(a,b).map(v=>v.toFixed(5)).join(','); }
+  const FS = `
+    precision highp float;
+    varying vec3 N,P,V;
+    uniform float material;
+    uniform vec2 noseCut;
+    void main() {
+      vec3 n=normalize(N);
+      float seam=P.z-(noseCut.x+noseCut.y*(P.y-201.0));
+      float ink=material>1.5?1.0:(material<0.5?smoothstep(-0.45,0.45,seam):0.0);
+      vec3 d=(P-vec3(0.0,157.0,59.0))/vec3(40.0,24.0,33.0);
+      vec3 arm=(vec3(abs(P.x),P.y,P.z)-vec3(64.0,102.0,-3.0))/vec3(16.0,48.0,22.0);
+      vec3 contact=vec3(exp(-dot(d,d)),exp(-dot(arm,arm)),0.0);
+      if(material>0.5) {
+        vec3 joint=(P-vec3(-31.0,88.0,-48.0))/vec3(26.0,23.0,24.0);
+        contact=vec3(0.0,0.0,exp(-dot(joint,joint)));
+      }
+      float rim=pow(1.0-min(abs(n.z),1.0),3.0);
+      float baseAO=material<0.5?1.0-smoothstep(51.0,86.0,P.y):0.0;
+      float fur=${FUR_LIGHT[0].toFixed(5)}+dot(vec3(${coefficients(FUR_LIGHT,1,4)}),n)
+        +dot(vec3(${coefficients(FUR_LIGHT,4,7)}),n.xyz*n.yzx)
+        +dot(vec3(${coefficients(FUR_LIGHT,7,10)}),vec3(n.x*n.x-n.y*n.y,3.0*n.z*n.z-1.0,rim))
+        +dot(vec3(${coefficients(FUR_LIGHT,10,13)}),contact)+baseAO*${FUR_LIGHT[13].toFixed(5)};
+      float spec=pow(max(0.0,dot(n,vec3(0.43,0.48,0.765))),9.0);
+      float fill=pow(max(0.0,dot(n,vec3(-0.61,0.46,0.645))),8.0);
+      float strip=pow(max(0.0,dot(normalize(n.xz+vec2(0.00001)),vec2(0.63,0.777))),14.0);
+      float jointAO=material>1.5?exp(-pow(abs(P.y-53.0)/15.0,2.0)):0.0;
+      float dark;
+      if(material<0.5) {
+        dark=${NOSE_LIGHT[0].toFixed(5)}+dot(vec3(${coefficients(NOSE_LIGHT,1,4)}),n)
+          +dot(vec3(${coefficients(NOSE_LIGHT,4,7)}),vec3(rim,spec,fill))
+          +${NOSE_LIGHT[7].toFixed(5)}*strip;
+      } else {
+        dark=${INK_LIGHT[0].toFixed(5)}+dot(vec3(${coefficients(INK_LIGHT,1,4)}),n)
+          +dot(vec3(${coefficients(INK_LIGHT,4,7)}),vec3(rim,spec,fill))
+          +dot(vec2(${coefficients(INK_LIGHT,7,9)}),vec2(strip,jointAO));
+      }
+      gl_FragColor=vec4(vec3(mix(clamp(fur,0.0,0.985),max(dark,0.014),ink)),1.0);
+    }`;
+
+  function createRenderer(gl, params) {
+    const program = gl.createProgram(), shaders = [], buffers = [];
+    try {
+      for (const [type,source] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]) {
+        const shader = gl.createShader(type);
+        shaders.push(shader);
+        gl.shaderSource(shader,source); gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+        gl.attachShader(program,shader);
+      }
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+      buffers.push(gl.createBuffer(), gl.createBuffer());
+    } catch (error) {
+      gl.deleteProgram(program);
+      throw error;
+    } finally {
+      shaders.forEach(s => gl.deleteShader(s));
+    }
+    const u = {};
+    for (const key of ['pivot','motion','camera','offset','frame','lens','material','noseCut']) u[key] = gl.getUniformLocation(program,key);
+    const position = gl.getAttribLocation(program,'position'), normal = gl.getAttribLocation(program,'normal');
+    let model;
+    function upload(p) {
+      const mesh = buildMesh(p);
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);
+      gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buffers[1]);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
+      model = mesh;
+    }
+    upload(params);
+    function draw(p, pose, width, height) {
+      gl.useProgram(program);
+      gl.viewport(0,0,width,height);
+      gl.enable(gl.DEPTH_TEST);
+      gl.clearColor(0,0,0,0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buffers[1]);
+      gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position,3,gl.FLOAT,false,24,0);
+      gl.enableVertexAttribArray(normal); gl.vertexAttribPointer(normal,3,gl.FLOAT,false,24,12);
+      const scale = Math.min(width,height)/320*p.zoom;
+      gl.uniform2f(u.frame,2*scale/width,2*scale/height);
+      gl.uniform1f(u.lens,p.zoom*Math.tan(p.fov/2)/160);
+      gl.uniform2f(u.offset,p.tx,p.ty);
+      gl.uniform2f(u.camera,p.yaw+pose.yaw,p.pitch);
+      gl.uniform2f(u.noseCut,p.nosePlane,p.noseTilt);
+      for (const part of model.parts) {
+        gl.uniform3fv(u.pivot,part.pivot);
+        gl.uniform4f(u.motion,pose[part.name] || 0,pose.lean,pose.stretch,pose.lift);
+        gl.uniform1f(u.material,part.material);
+        gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_SHORT,2*part.start);
+      }
+    }
+    return {draw,upload,triangles:model.indices.length/3,dispose() {
+      buffers.forEach(b => gl.deleteBuffer(b)); gl.deleteProgram(program);
+    }};
   }
 
-  // ---------- 姿态：每个状态给出目标姿态参数 ----------
-  var REST = { y: 0, ry: 0, lean: 0, squash: 1, hy: 0, hx: 0, hz: 0, nose: 1, armL: 0, armR: 0, spread: 0.18,
-    fLz: 0, fRz: 0, fLy: 0, fRy: 0, ear: 0, tail: 0 };
-  function poseFor(state, t, ts) {
-    var p = Object.assign({}, REST), s = Math.sin;
+  function rest() {
+    return {yaw:0,lean:0,stretch:1,lift:0,tail:0,'arm-1':0,arm1:0,'leg-1':0,leg1:0};
+  }
+  function poseAt(state,t) {
+    const p = rest(), s = Math.sin;
     if (state === 'idle') {
-      p.y = 0.03 * s(t * 2); p.squash = 1 + 0.012 * s(t * 2 + 1);
-      p.ry = 0.45 * s(t * 0.45); p.armL = 0.08 * s(t * 2); p.armR = -p.armL;
-      p.ear = 0.05 * s(t * 1.3); p.tail = 0.2 * s(t * 1.7);
+      const breath = s(t*TAU/4.8);
+      p.stretch += 0.006*breath;
+      p.yaw = 0.013*s(t*TAU/6.4);
+      p['arm-1'] = 0.034*breath; p.arm1 = -0.026*breath;
+      p.tail = breath*0.055;
     } else if (state === 'sniff') {
-      p.lean = 0.12; p.hx = 0.16; p.hz = 0.08;
-      p.hy = 0.38 * s(t * 2.6); p.nose = 1 + 0.18 * Math.max(0, s(t * 14));
-      p.ry = 0.25; p.ear = 0.12 * s(t * 5); p.spread = 0.3; p.armL = -0.35; p.armR = -0.35; p.tail = 0.4 * s(t * 6);
+      const inhale = (1-Math.cos(t*6.8))/2;
+      p.lean = 0.032*inhale; p.stretch += 0.023*inhale;
+      p.yaw = 0.046*s(t*3.4); p['arm-1'] = p.arm1 = -0.095*inhale;
     } else if (state === 'run') {
-      var c = t * 11;
-      p.y = 0.07 * Math.abs(s(c)); p.lean = 0.16; p.ry = 0.55;
-      p.armL = 0.9 * s(c); p.armR = -0.9 * s(c); p.spread = 0.3;
-      p.fLz = 0.16 * s(c); p.fRz = -0.16 * s(c);
-      p.fLy = 0.06 * Math.max(0, s(c)); p.fRy = 0.06 * Math.max(0, -s(c));
-      p.ear = 0.15 * s(c * 0.5); p.tail = 0.5 * s(c); p.hx = 0.05;
-    } else if (state === 'land') {
-      var D = 0.6; // 跳跃时长
-      if (ts < 0.12) { p.squash = 1 - ts * 1.2; }
-      else if (ts < 0.12 + D) { var k = (ts - 0.12) / D; p.y = 0.55 * 4 * k * (1 - k); p.squash = 1.06; p.armL = p.armR = -2.2 * s(Math.PI * k); p.spread = 0.5; }
-      else if (ts < 0.12 + D + 0.25) { var q = (ts - 0.12 - D) / 0.25; p.squash = 1 - 0.13 * s(Math.PI * q); }
-      p.ry = 0; if (ts > 0.12 + D) { p.armL = p.armR = -0.5; p.spread = 0.55; }
+      const step = s(t*9);
+      p.lift = 4.3*step*step; p.lean = 0.035*step*step;
+      p['leg-1'] = -0.32*step; p.leg1 = -p['leg-1'];
+      p['arm-1'] = 0.32*step; p.arm1 = -p['arm-1']; p.tail = 0.13*step;
+    } else if (state === 'land' && t < 0.86) {
+      if (t < 0.16) p.stretch -= 0.037*s(Math.PI*t/0.16);
+      else if (t < 0.62) {
+        const arc = s(Math.PI*(t-0.16)/0.46);
+        p.lift = 15*arc; p.stretch += 0.014*arc; p['arm-1'] = p.arm1 = -0.28*arc;
+      } else p.stretch -= 0.052*s(Math.PI*(t-0.62)/0.24);
     }
     return p;
   }
-  var LAND_END = 1.1;
 
-  // ---------- WebGL ----------
-  var VS = 'attribute vec3 aP;attribute vec3 aN;uniform mat4 uM;uniform mat4 uVP;varying vec3 vN;' +
-    'void main(){vN=(uM*vec4(aN,0.0)).xyz;gl_Position=uVP*uM*vec4(aP,1.0);}';
-  var FS = 'precision mediump float;varying vec3 vN;uniform vec3 uC;uniform vec3 uL;uniform float uA;' +
-    'void main(){if(uA<1.0){gl_FragColor=vec4(0.0,0.0,0.0,uA);return;}vec3 n=normalize(vN);' +
-    'float d=max(dot(n,uL),0.0);vec3 amb=mix(vec3(0.5,0.53,0.62),vec3(0.74,0.74,0.76),n.y*0.5+0.5);' +
-    'vec3 c=uC*(amb+vec3(1.0,0.95,0.86)*d*0.48);gl_FragColor=vec4(pow(c,vec3(0.95)),1.0);}';
-
-  var supportCache = null;
+  const contextOptions = {alpha:true, antialias:true, premultipliedAlpha:true};
+  let supportCache;
   function supported() {
-    if (supportCache !== null) return supportCache;
-    try {
-      var c = document.createElement('canvas');
-      supportCache = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    } catch (e) { supportCache = false; }
+    if (supportCache === undefined) {
+      try {
+        const gl = document.createElement('canvas').getContext('webgl',contextOptions);
+        supportCache = !!gl;
+        if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext();
+      } catch (_) { supportCache = false; }
+    }
     return supportCache;
   }
 
-  function compile(gl, type, src) {
-    var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-    return s;
-  }
-
-  function mount(canvas, opts) {
-    opts = opts || {};
-    var gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true }) ||
-      canvas.getContext('experimental-webgl');
-    if (!gl) throw new Error('WebGL unavailable');
-    var prog = gl.createProgram();
-    gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VS));
-    gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FS));
-    gl.linkProgram(prog); gl.useProgram(prog);
-    var loc = {};
-    ['aP', 'aN'].forEach(function (k) { loc[k] = gl.getAttribLocation(prog, k); });
-    ['uM', 'uVP', 'uC', 'uL', 'uA'].forEach(function (k) { loc[k] = gl.getUniformLocation(prog, k); });
-    gl.uniform3fv(loc.uL, LIGHT_DIR);
-
-    var buffers = [], tris = 0;
-    function upload(geo) {
-      var p = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, p); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geo.pos), gl.STATIC_DRAW);
-      var n = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, n); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geo.nor), gl.STATIC_DRAW);
-      buffers.push(p, n); tris += geo.pos.length / 9;
-      return { p: p, n: n, count: geo.pos.length / 3 };
-    }
-    var cache = new Map(), parts = {}, order = [];
-    buildParts().forEach(function (d) {
-      var geo = d[2], o = d[4] || [0, 0, 0, 0, 0, 0];
-      var mesh = null;
-      if (geo) { mesh = cache.get(geo) || upload(geo); cache.set(geo, mesh); }
-      var part = { name: d[0], parent: d[1], mesh: mesh, color: COLORS[d[3]],
-        base: chain(T(o[0], o[1], o[2]), R(1, o[4] || 0), R(0, o[3] || 0), R(2, o[5] || 0)) };
-      parts[d[0]] = part; order.push(part);
-    });
-    var shadow = upload(disc(0.62, 16));
-
-    gl.enable(gl.DEPTH_TEST);
-    gl.enableVertexAttribArray(loc.aP); gl.enableVertexAttribArray(loc.aN);
-
-    var reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var state = 'idle', stateT0 = 0, pose = Object.assign({}, REST), raf = 0, alive = true, t0 = now(), last = 0;
-    var hidden = false, offscreen = false, io = null;
-
-    function now() { return (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000; }
-
-    function local(name, p) {
-      var b = parts[name].base;
-      switch (name) {
-        case 'root': return chain(T(0, p.y, 0), R(1, p.ry), R(0, p.lean), S(1 / Math.sqrt(p.squash), p.squash, 1 / Math.sqrt(p.squash)));
-        case 'head': return chain(b, T(0, 0, p.hz * 0.6), R(1, p.hy * 0.35), R(0, p.hx * 0.5));
-        case 'armL': return chain(b, R(2, -p.spread), R(0, p.armL));
-        case 'armR': return chain(b, R(2, p.spread), R(0, p.armR));
-        case 'footL': return chain(b, T(0, p.fLy, p.fLz));
-        case 'footR': return chain(b, T(0, p.fRy, p.fRz));
-        case 'earL': return chain(b, R(2, p.ear));
-        case 'earR': return chain(b, R(2, -p.ear));
-        case 'nose': return chain(b, S(p.nose, p.nose, p.nose));
-        case 'tail': return chain(b, R(1, p.tail));
+  function mount(canvas, opts = {}) {
+    const poster = opts.poster;
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const layers = [canvas,poster].filter(Boolean);
+    const saved = layers.map(el => [el.style.opacity,el.style.transition,el.hidden]);
+    let state = STATES.includes(opts.state) ? opts.state : 'idle';
+    let renderer, gl, raf = 0, visible = true, alive = true, shown = false;
+    let elapsed = 0, hold = 0, lastTime = null, pose = rest(), from = rest();
+    let observer, resizeObserver;
+    function resetLayers() {
+      shown = false;
+      canvas.style.transition = 'none'; canvas.style.opacity = '0';
+      if (poster) {
+        poster.style.transition = 'none'; poster.style.opacity = '1'; poster.hidden = false;
       }
-      return b;
     }
-
-    function draw(mesh, m, color, alpha) {
-      gl.uniformMatrix4fv(loc.uM, false, m);
-      gl.uniform3fv(loc.uC, color || [0, 0, 0]);
-      gl.uniform1f(loc.uA, alpha);
-      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.p); gl.vertexAttribPointer(loc.aP, 3, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.n); gl.vertexAttribPointer(loc.aN, 3, gl.FLOAT, false, 0, 0);
-      gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+    function reveal() {
+      if (shown) return;
+      shown = true;
+      // Commit the initial zero-opacity frame before starting both CSS transitions.
+      void canvas.offsetWidth;
+      canvas.style.transition = poster ? 'opacity 240ms linear' : 'none';
+      canvas.style.opacity = '1';
+      if (poster) {
+        poster.style.transition = 'opacity 240ms linear'; poster.style.opacity = '0';
+        // The first GPU submission can stall the main thread. A wall-clock timer
+        // could hide the GIF before the compositor even presents the first blend.
+        if (poster.getAnimations && !poster.getAnimations().length && getComputedStyle(poster).opacity === '0') poster.hidden = true;
+      }
     }
-
-    function resize() {
-      var dpr = Math.min(window.devicePixelRatio || 1, DPR_MAX);
-      var w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    }
-
-    function render() {
-      resize();
-      var t = now() - t0, ts = now() - stateT0;
-      var target = reduce ? poseFor(state, state === 'land' ? 0 : 0.6, LAND_END + 1) : poseFor(state, t, ts);
-      var dt = Math.min(0.05, t - last); last = t;
-      var k = reduce || state === 'land' ? 1 : 1 - Math.exp(-dt * 9); // 状态切换平滑过渡
-      for (var key in pose) pose[key] += (target[key] - pose[key]) * k;
-      if (state === 'land' && !reduce) pose.ry = target.ry;
-
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      var vp = mul(persp(0.5, canvas.width / canvas.height, 0.5, 30), chain(R(0, 0.1), T(0, -1.22, -9.2)));
-      gl.uniformMatrix4fv(loc.uVP, false, vp);
-
-      // 地面柔影（随跳跃变小变淡）
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-      var sh = 1 - Math.min(0.5, pose.y);
-      draw(shadow, chain(T(0, 0.002, 0.02), S(sh, 1, sh * 0.8)), null, 0.1 * sh);
-      draw(shadow, chain(T(0, 0.003, 0.02), S(sh * 0.7, 1, sh * 0.56)), null, 0.08 * sh);
-      gl.depthMask(true); gl.disable(gl.BLEND);
-
-      var world = {};
-      order.forEach(function (part) {
-        var m = local(part.name, pose);
-        world[part.name] = part.parent ? mul(world[part.parent], m) : m;
-        if (part.mesh) draw(part.mesh, world[part.name], part.color, 1);
-      });
-    }
-
-    function animating() { return !reduce && !(state === 'land' && now() - stateT0 > LAND_END + 0.5); }
-    function loop() {
+    function allowed() { return alive && visible && !document.hidden && !media.matches && renderer; }
+    function stop() { cancelAnimationFrame(raf); raf = 0; lastTime = null; }
+    function kick() { if (allowed() && !raf) raf = requestAnimationFrame(frame); }
+    function frame(timestamp) {
       raf = 0;
-      if (!alive) return;
-      render();
-      if (animating() && !hidden && !offscreen) raf = requestAnimationFrame(loop);
+      if (!allowed()) return;
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) { lastTime = null; return; }
+      const dt = lastTime === null ? 0 : Math.min(0.08,(timestamp-lastTime)/1000);
+      // Even a mount requested mid-run crossfades against the registered idle pose.
+      elapsed += Math.max(0,dt-hold);
+      hold = Math.max(0,hold-dt);
+      lastTime = timestamp;
+      const dpr = Math.min(2,window.devicePixelRatio || 1);
+      const width = Math.max(1,Math.round(w*dpr)), height = Math.max(1,Math.round(h*dpr));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      pose = poseAt(state,state === 'idle' ? Math.max(0,elapsed-0.18) : elapsed);
+      const blend = smooth(0,0.18,elapsed);
+      for (const key in pose) pose[key] = from[key]*(1-blend) + pose[key]*blend;
+      renderer.draw(FIT,pose,width,height);
+      if (gl.isContextLost()) return;
+      reveal();
+      if (state === 'land' && elapsed >= 0.86) setState('idle');
+      kick();
     }
-    function kick() { if (alive && !raf && !hidden && !offscreen) raf = requestAnimationFrame(loop); }
-    function onVis() { hidden = document.hidden; if (hidden) { cancelAnimationFrame(raf); raf = 0; } else kick(); }
-    document.addEventListener('visibilitychange', onVis);
-    if (typeof IntersectionObserver === 'function') {
-      io = new IntersectionObserver(function (es) { offscreen = !es[0].isIntersecting; if (!offscreen) kick(); });
-      io.observe(canvas);
-    }
-    var onResize = function () { if (!raf) render(); };
-    window.addEventListener('resize', onResize);
-
-    function setState(s) {
-      if (STATES.indexOf(s) < 0) s = 'idle';
-      if (s === state && s !== 'land') return;
-      state = s; stateT0 = now(); kick();
-    }
-    setState(opts.state || 'idle');
-    if (state === 'idle') kick();
-
-    return {
-      setState: setState,
-      getState: function () { return state; },
-      triangles: tris,
-      destroy: function () {
-        alive = false; cancelAnimationFrame(raf); raf = 0;
-        document.removeEventListener('visibilitychange', onVis);
-        window.removeEventListener('resize', onResize);
-        if (io) io.disconnect();
-        buffers.forEach(function (b) { gl.deleteBuffer(b); });
-        gl.deleteProgram(prog);
+    function init() {
+      resetLayers();
+      if (media.matches || !alive) return;
+      if (!renderer) {
+        try {
+          gl = canvas.getContext('webgl',contextOptions);
+          if (!gl || gl.isContextLost()) return;
+          renderer = createRenderer(gl,FIT);
+        } catch (_) { return; }
       }
-    };
+      elapsed = 0; hold = poster ? 0.24 : 0; lastTime = null; from = rest(); pose = rest();
+      kick();
+    }
+    function visibility() { if (allowed()) kick(); else stop(); }
+    function motionChanged() { stop(); init(); }
+    function lost(event) { event.preventDefault(); stop(); renderer = null; resetLayers(); }
+    function setState(next) {
+      if (!STATES.includes(next)) next = 'idle';
+      if (next === state && next !== 'land') return;
+      from = {...pose}; elapsed = 0; state = next; lastTime = null; kick();
+    }
+    function faded(event) {
+      if (event.target === poster && event.propertyName === 'opacity' && shown) poster.hidden = true;
+    }
+    poster?.addEventListener('transitionend',faded);
+    canvas.addEventListener('webglcontextlost',lost);
+    canvas.addEventListener('webglcontextrestored',init);
+    document.addEventListener('visibilitychange',visibility);
+    media.addEventListener('change',motionChanged);
+    if (typeof IntersectionObserver !== 'undefined') {
+      visible = false;
+      observer = new IntersectionObserver(entries => { visible = entries[entries.length-1].isIntersecting; visibility(); });
+      observer.observe(canvas);
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(kick);
+      resizeObserver.observe(canvas);
+    } else window.addEventListener('resize',kick);
+    init();
+    const api = {setState,getState:() => state,get triangles() { return renderer?.triangles || 0; },destroy() {
+      if (!alive) return;
+      alive = false; stop();
+      poster?.removeEventListener('transitionend',faded);
+      observer?.disconnect(); resizeObserver?.disconnect();
+      window.removeEventListener('resize',kick);
+      document.removeEventListener('visibilitychange',visibility);
+      media.removeEventListener('change',motionChanged);
+      canvas.removeEventListener('webglcontextlost',lost);
+      canvas.removeEventListener('webglcontextrestored',init);
+      if (renderer) { renderer.dispose(); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
+      layers.forEach((el,i) => { [el.style.opacity,el.style.transition,el.hidden] = saved[i]; });
+    }};
+    // Legacy callers without a poster use a falsy result to select their own image.
+    if (!poster && !renderer) { api.destroy(); return null; }
+    return api;
   }
-
-  return { mount: mount, supported: supported, STATES: STATES };
+  return {mount,supported,STATES};
 });

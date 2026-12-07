@@ -66,8 +66,13 @@
   })();
 
   // ---------- 示例 ----------
-  $('#examples').innerHTML = '<span class="label mono">EXAMPLES</span>' + CFG.examples.map((e, i) =>
-    `<button class="example" type="button" data-q="${esc(e.q)}" title="${esc(e.q)}"><span class="mono">X-${pad(i + 1, 2)}</span>${esc(e.tag)}</button>`).join('');
+  const exampleArt = ['port', 'rail', 'bank', 'tower', 'key', 'books'];
+  $('#examples').innerHTML = CFG.examples.map((e, i) =>
+    `<button class="example" type="button" data-q="${esc(e.q)}" title="${esc(e.q)}">
+      <svg class="file-art" viewBox="0 0 80 60" aria-hidden="true"><use href="./assets/files.svg#${exampleArt[i]}"/></svg>
+      <span class="file-copy"><span class="file-ref mono">Q-${pad(i + 1)} <i></i> ${esc(e.tag)}</span>
+      <strong>${esc(e.q)}？</strong><span class="short-tag">${esc(e.tag)}</span></span>
+      <span class="file-arrow" aria-hidden="true">↗</span></button>`).join('');
   $$('.example').forEach((b) => b.addEventListener('click', () => { $('#q').value = b.dataset.q; run(b.dataset.q); }));
   $('#form').addEventListener('submit', (e) => { e.preventDefault(); run($('#q').value); });
 
@@ -176,7 +181,7 @@
       data = await api.search(q);
     } catch (err) {
       if (token !== st.run) return;
-      const kind = err.status === 503 ? 'nocred' : err.status === 429 ? 'quota' : 'error';
+      const kind = err.status === 503 ? 'nocred' : err.status === 429 ? 'quota' : err.status === 404 ? 'static' : 'error';
       try { data = await api.snapshot(q); st.source = 'snapshot'; banner(kind, true); } catch (e2) {
         banner(kind, false); renderFailure(kind); KS.set('idle', kind === 'quota' ? '今天闻得太多啦，额度用完了。先试试示例问题吧。' : '呜……这次没闻到。换个问法，或者先试试示例问题。');
         sys(kind === 'quota' ? 'QUOTA · EXHAUSTED' : kind === 'nocred' ? 'NO CREDENTIAL' : 'LINK · DOWN', 'err');
@@ -288,7 +293,8 @@
       // 语义只能补强：若窗口重算低于服务端（摘录较短），保留服务端字面结果，仅标注语义分
       return { ...ev, corrLexical: ev.corrLexical != null ? ev.corrLexical : ev.corr };
     }
-    return { ...out, corrLexical: ev.corrLexical != null ? ev.corrLexical : ev.corr, excluded: ev.excluded, calls: ev.calls, papers: ev.papers, firstSeen: ev.firstSeen };
+    // 搬运与冲突以服务端全量判定为准（浏览器只拿到命中窗口，不能据此撤销扣分）
+    return { ...out, copy: ev.copy, contra: Math.max(out.contra || 0, ev.contra || 0), corrLexical: ev.corrLexical != null ? ev.corrLexical : ev.corr, excluded: ev.excluded, calls: ev.calls, papers: ev.papers, firstSeen: ev.firstSeen };
   }
 
   // ---------- 渲染：状态 ----------
@@ -299,6 +305,7 @@
       nocred: ['NO CREDENTIAL · E-503', '服务端未配置知乎开放平台凭证'],
       quota: ['QUOTA EXHAUSTED · E-429', '今日知乎开放平台额度已用完'],
       error: ['LINK DOWN · E-502', '知乎搜索暂时不可用'],
+      static: ['STATIC PREVIEW', '这是静态预览版（无后端，不消耗知乎开放平台额度）'],
     }[kind];
     b.hidden = false; b.className = 'banner ' + (snap ? 'snap' : 'err');
     b.innerHTML = `<span class="stamp mono">${snap ? 'OFFLINE SNAPSHOT' : T[0]}</span>
@@ -307,7 +314,7 @@
     const r = $('#retry'); if (r) r.onclick = () => run(st.q);
   }
   function renderFailure(kind) {
-    const T = { nocred: '凭证未配置', quota: '额度已用完', error: '网络或服务异常' }[kind];
+    const T = { nocred: '凭证未配置', quota: '额度已用完', error: '网络或服务异常', static: '静态预览版只能演示示例问题' }[kind];
     $('#results').innerHTML = `<div class="void"><div class="label mono">FILE NOT FOUND · ${kind.toUpperCase()}</div><h3>${esc(T)}，这个问题暂时无法实时检索</h3><p>6 个示例问题有离线快照，断网也能完整演示。</p></div>`;
   }
   function renderEmpty() {
@@ -323,11 +330,11 @@
     const x = top5(sorted('orig')), y = top5(sorted('algo'));
     const pending = st.phase !== 'done';
     const mode = st.embed === 'ready' ? ['sem', '端侧语义模式'] : st.embed === 'loading' ? ['wait', '语义模型加载中'] : ['lex', '字面模式'];
-    const src = { live: 'LIVE', snapshot: 'OFFLINE SNAPSHOT', mock: 'MOCK DATA' }[st.source];
+    const src = { live: '实时检索', snapshot: '离线快照', mock: '模拟数据' }[st.source];
     tb.innerHTML = `
-      <div class="seg" role="group" aria-label="排序">${SORTS.map(([k, l, m]) => `<button data-sort="${k}" class="${st.sort === k ? 'on' : ''}"><span>${l}</span><span class="mono">${m}</span></button>`).join('')}</div>
-      <div class="cmp"><span class="label mono">TOP-5 · CORROBORATED FIRST-HAND</span><span>前 5 条中被印证的亲历回答：<b>${x}</b><i class="arrow">→</i><b class="up">${y}</b>${pending ? '<em class="mono">VERIFYING…</em>' : ''}</span></div>
-      <div class="tags"><span class="tag mono ${mode[0]}">${mode[1]}</span><span class="tag mono">${src}</span><span class="tag mono">${st.items.length} FILES</span></div>`;
+      <div class="seg" role="group" aria-label="排序">${SORTS.map(([k, l, m]) => `<button data-sort="${k}" aria-pressed="${st.sort === k}" class="${st.sort === k ? 'on' : ''}"><span>${l}</span><span class="mono">${m}</span></button>`).join('')}</div>
+      <div class="cmp"><span class="label mono">排序对比</span><span>前 5 条中的印证亲历 <b>${x}</b><i class="arrow">→</i><b class="up">${y}</b>${pending ? '<em class="mono">核对中…</em>' : ''}</span></div>
+      <div class="tags"><span class="tag mono ${mode[0]}">${mode[1]}</span><span class="tag mono">${src}</span><span class="tag mono">${st.items.length} 条回答</span></div>`;
     $$('.seg button', tb).forEach((b) => b.addEventListener('click', () => { st.sort = b.dataset.sort; render(); }));
   }
 
@@ -404,42 +411,49 @@
     const H = it.H;
     const chip = (r) => `<label class="vchip ${r.stance}"><input type="radio" name="v-${esc(it.id)}" value="${r.id}" ${my && my.reason === r.id ? 'checked' : ''}/><span>${r.label}</span></label>`;
     const quote = st.sel[it.id] || (my && my.quotes && my.quotes[0]) || '';
-    return `<div class="vote">
-      <div class="label mono">REASONED VOTE · 有理由赞同 / 反对</div>
-      <div class="vrow"><span class="vk up mono">FOR</span>${R.filter((r) => r.stance === 'up').map(chip).join('')}</div>
-      <div class="vrow"><span class="vk down mono">AGAINST</span>${R.filter((r) => r.stance === 'down').map(chip).join('')}</div>
+    return `<div class="vote" id="vote-${esc(it.id)}" role="region" aria-label="有理由评价">
+      <div class="vote-head"><div><span class="label mono">REASONED VOTE</span><strong>有理由赞同 / 反对</strong></div>
+        <button type="button" class="vote-close x" aria-label="关闭评价">×</button></div>
+      <div class="vrow"><span class="vk up">赞同</span>${R.filter((r) => r.stance === 'up').map(chip).join('')}</div>
+      <div class="vrow"><span class="vk down">反对</span>${R.filter((r) => r.stance === 'down').map(chip).join('')}</div>
       <div class="vquote ${quote ? 'has' : ''}"><span class="mono">QUOTE</span><span class="qt">${quote ? '“' + esc(quote) + '”' : '在上方原文中选中文字，自动带入划线'}</span>${quote ? '<button class="qx" aria-label="清除划线">×</button>' : ''}</div>
-      <div class="vrow2"><input class="vcomment" maxlength="140" placeholder="一句理由（可选）" value="${esc((my && my.comment) || '')}"/><button class="primary vsubmit">${my ? '更新评价' : '提交'}</button></div>
+      <div class="vrow2"><input class="vcomment" aria-label="评价理由（可选）" maxlength="140" placeholder="一句理由（可选）" value="${esc((my && my.comment) || '')}"/><button class="primary vsubmit">${my ? '更新评价' : '提交'}</button></div>
       <div class="vfoot"><span>真人分 <b>${H.status === 'ok' ? H.score : '待更多评价'}</b>${H.status === 'ok' ? '' : ` <span class="dim">（${H.n || 0}/3 人）</span>`}</span><span class="vmsg dim">${my ? '已保存在本机' : '与算法分分开展示、分开排序'}</span></div>
     </div>`;
   }
   function card(it, i) {
     const rec = st.ev[it.id] || {};
     const ev = rec.evidence;
-    const state = rec.state === 'loading' ? ['verifying', 'VERIFYING…'] : rec.state === 'done' ? ['verified', rec.mode === 'semantic' ? 'VERIFIED · 端侧语义模式' : 'VERIFIED · 字面模式'] : rec.state === 'error' ? ['vfail', esc(rec.error)] : ['', 'FIRST-HAND SIGNALS'];
+    const state = rec.state === 'loading' ? ['verifying', '正在核对…'] : rec.state === 'done' ? ['verified', rec.mode === 'semantic' ? '已核对 · 语义' : '已核对 · 字面'] : rec.state === 'error' ? ['vfail', esc(rec.error)] : ['', '亲历信号'];
     const date = it.editTime ? new Date(it.editTime * (it.editTime < 1e12 ? 1000 : 1)).toISOString().slice(0, 10) : '';
     const range = ev && ev.claims.map((c) => c.range && (c.range.text || c.range.label)).find(Boolean);
     const open = st.open[it.id] || {};
+    const author = it.author || '匿名作者';
+    const kind = it.engine === 'global' ? '全网来源' : /^article$/i.test(it.contentType) ? '知乎专栏作者' : '知乎答主';
+    const commentCount = it.commentCount ?? it.comments;
+    const hasComments = Number.isInteger(commentCount) && commentCount >= 0;
     return `<article class="card ${state[0]} ${open.why ? 'why-open' : ''} ${open.vote ? 'vote-open' : ''} ${open.more ? 'more-open' : ''}" data-id="${esc(it.id)}">
-      <div class="card-head mono"><span>X-${pad(it.rank + 1)} · ${it.engine === 'global' ? 'WEB' : 'ZHIHU'} · ${esc((it.contentType || 'ANSWER').toUpperCase())}</span><span class="st">${state[1]}</span></div>
       <div class="card-body">
-        ${ring(it)}
-        <div class="main">
-          <h3>${esc(it.title)}</h3>
-          <div class="meta"><b>${esc(it.author)}</b>${date ? ` · ${date}` : ''} · 赞同 ${it.votes || 0} · 原始第 ${it.rank + 1}${it.rel < 0.25 ? ' · <span class="off">与问题相关度较低</span>' : ''}${st.sort !== 'algo' ? ` · <span class="dim">算法第 ${sorted('algo').indexOf(it) + 1}</span>` : ''}</div>
-          <div class="badges">${badges(it)}</div>
-          <div class="text" lang="zh">${textHtml(it)}</div>
-          <button class="more mono">${open.more ? '收起 ▴' : '展开全文 ▾'}</button>
-          ${range ? `<div class="range"><span class="mono">EXPERIENCE RANGE</span>${esc(range)}</div>` : ''}
-          <div class="actions">
-            <button class="why">为什么是 ${Math.round(it.s.total)} 分？</button>
-            ${ev ? `<button class="ev-open">证据档案 <span class="mono">EV ×${ev.claims.length}</span></button>` : ''}
-            <button class="vote-open">有理由赞同 / 反对</button>
-            <a class="zh" href="${esc(it.url)}" target="_blank" rel="noopener">去知乎读原文 ↗</a>
-          </div>
-          ${why(it)}
-          ${voteBox(it)}
+        <div class="byline">
+          <span class="avatar" aria-hidden="true">${esc(Array.from(author)[0])}</span>
+          <div class="attribution"><strong>${esc(author)}</strong><span>${kind}${date ? ' · ' + date : ''}</span></div>
+          <div class="file-id mono">X-${pad(it.rank + 1)}<span class="st">${state[1]}</span></div>
         </div>
+        <div class="answer-head"><div><h3>${esc(it.title)}</h3><div class="badges">${badges(it)}</div></div>${ring(it)}</div>
+        <div class="meta">原始第 ${it.rank + 1}${it.rel < 0.25 ? ' · <span class="off">与问题相关度较低</span>' : ''}${st.sort !== 'algo' ? ` · 算法第 ${sorted('algo').indexOf(it) + 1}` : ''}</div>
+        <div class="text" lang="zh">${textHtml(it)}</div>
+        <button class="more" aria-expanded="${!!open.more}">${open.more ? '收起 ∧' : '阅读全文 ∨'}</button>
+        ${range ? `<div class="range"><span class="mono">经验区间</span>${esc(range)}</div>` : ''}
+        <div class="actions">
+          <a class="agree" href="${esc(it.url)}" target="_blank" rel="noopener" title="在原文查看赞同"><span aria-hidden="true">▲</span> 赞同 ${esc(it.votes ?? '—')}</a>
+          <a class="comments" href="${esc(it.url)}" target="_blank" rel="noopener" title="${hasComments ? '到原文查看评论' : '平台未提供评论数，可到原文查看'}">评论 ${hasComments ? commentCount : '—'}</a>
+          <a class="zh" href="${esc(it.url)}" target="_blank" rel="noopener">${it.engine === 'global' ? '打开来源' : '去知乎读原文'} ↗</a>
+          <button class="why" aria-expanded="${!!open.why}">为什么是 ${Math.round(it.s.total)} 分</button>
+          ${ev ? '<button class="ev-open">证据档案</button>' : ''}
+          <button class="vote-open" aria-controls="vote-${esc(it.id)}" aria-expanded="${!!open.vote}">有理由赞同 / 反对</button>
+        </div>
+        <div class="vote-anchor">${voteBox(it)}</div>
+        ${why(it)}
       </div>
     </article>`;
   }
@@ -457,11 +471,11 @@
     const id = cardEl.dataset.id, it = st.items.find((x) => x.id === id);
     const o = (st.open[id] = st.open[id] || {});
     const t = e.target.closest('button, input, label') || e.target;
-    if (t.matches('.why')) { o.why = !o.why; cardEl.classList.toggle('why-open', o.why); }
-    else if (t.matches('.more')) { o.more = !o.more; cardEl.classList.toggle('more-open', o.more); t.textContent = o.more ? '收起 ▴' : '展开全文 ▾'; }
-    else if (t.matches('.vote-open')) { o.vote = !o.vote; cardEl.classList.toggle('vote-open', o.vote); }
+    if (t.matches('.why')) { o.why = !o.why; cardEl.classList.toggle('why-open', o.why); t.setAttribute('aria-expanded', o.why); }
+    else if (t.matches('.more')) { o.more = !o.more; cardEl.classList.toggle('more-open', o.more); t.setAttribute('aria-expanded', o.more); t.textContent = o.more ? '收起 ∧' : '阅读全文 ∨'; }
+    else if (t.matches('.vote-open, .vote-close')) { o.vote = !o.vote; cardEl.classList.toggle('vote-open', o.vote); $('.actions .vote-open', cardEl).setAttribute('aria-expanded', o.vote); }
     else if (t.matches('.ev-open') || t.matches('[data-jump="drawer"]')) openDrawer(it);
-    else if (t.matches('[data-jump="sig"]')) { o.more = true; cardEl.classList.add('more-open'); const m = $('mark.claim, mark.sig', cardEl); if (m) flash(m); }
+    else if (t.matches('[data-jump="sig"]')) { o.more = true; cardEl.classList.add('more-open'); $('.more', cardEl).setAttribute('aria-expanded', 'true'); $('.more', cardEl).textContent = '收起 ∧'; const m = $('mark.claim, mark.sig', cardEl); if (m) flash(m); }
     else if (t.matches('.qx')) { st.sel[id] = ''; delete st.sel[id]; refreshQuote(cardEl, ''); }
     else if (t.matches('.vsubmit')) submitVote(it, cardEl);
   });
@@ -512,7 +526,7 @@
   function openDrawer(it) {
     const rec = st.ev[it.id]; if (!rec || !rec.evidence) return;
     const ev = rec.evidence, ex = st.extras[it.id] || {};
-    $('#drawerNo').textContent = `EVIDENCE FILE · X-${pad(it.rank + 1)} · ${rec.mode === 'semantic' ? 'SEMANTIC' : 'LEXICAL'}`;
+    $('#drawerNo').textContent = `ACCESS FILE · X-${pad(it.rank + 1)} · ${rec.mode === 'semantic' ? 'SEMANTIC' : 'LEXICAL'}`;
     $('#drawerTitle').textContent = it.title;
     const date = (t) => (t ? new Date(t * (t < 1e12 ? 1000 : 1)).toISOString().slice(0, 10) : '');
     const mark = (w, matched) => {
@@ -535,7 +549,7 @@
       (c.sources || []).forEach((s) => { const k = String(s.clusterId); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
       const srcHtml = [...groups.values()].map((g) => g.length > 1 ? `<li class="cluster"><div class="cl-h mono">CLUSTER · 同源 ${g.length} 篇合并为 1 个来源</div><ul>${g.map(src).join('')}</ul></li>` : src(g[0])).join('');
       return `<section class="ev">
-        <div class="ev-h mono"><span>EV-${pad(i + 1)} · ${cl.type === 'fact' ? 'FACT' : 'EXPERIENCE'}${cl.checkability != null ? ' · CHECK ' + (+cl.checkability).toFixed(2) : ''}</span><span class="s-${esc(c.status)}">${STATUS[c.status] || c.status} · S ${(+c.S || 0).toFixed(2)}</span></div>
+        <div class="ev-h mono"><span>EVIDENCE · EV-${pad(i + 1)} · ${cl.type === 'fact' ? 'FACT' : 'EXPERIENCE'}${cl.checkability != null ? ' · CHECK ' + (+cl.checkability).toFixed(2) : ''}</span><span class="s-${esc(c.status)}">${STATUS[c.status] || c.status} · S ${(+c.S || 0).toFixed(2)}</span></div>
         <blockquote>${esc(cl.text || '')}</blockquote>
         ${c.range ? `<div class="range"><span class="mono">RANGE</span>${esc(c.range.text || c.range.label || '')}</div>` : ''}
         ${srcHtml ? `<div class="link mono">CLAIM ⇄ SOURCES · ${groups.size} 个独立来源</div><ul class="srcs">${srcHtml}</ul>` : '<p class="dim small">没有找到独立来源讲过这件事。未印证 ≠ 假。</p>'}
@@ -545,7 +559,7 @@
     const papers = (ex.papers || ev.papers || []).map((p) => `<li><span class="eng e-openalex">论文</span>${esc(p.title)} <span class="dim mono">${esc(p.year || '')}</span>${p.doi ? ` <a href="https://doi.org/${esc(String(p.doi).replace(/^https?:\/\/doi\.org\//, ''))}" target="_blank" rel="noopener">DOI ↗</a>` : ''}</li>`).join('');
     const fs = ex.firstSeen || ev.firstSeen;
     $('#drawerBody').innerHTML = `
-      <div class="ev-sum"><div><b>${ev.independentCount || 0}</b><span class="mono">INDEPENDENT</span></div><div><b>${(+ev.corr || 0).toFixed(2)}</b><span class="mono">CORR</span></div><div><b>${(+ev.contra || 0).toFixed(2)}</b><span class="mono">CONTRA</span></div><div><b>${(ev.excluded || []).length}</b><span class="mono">EXCLUDED</span></div></div>
+      <div class="ev-sum"><div><b>${ev.independentCount || 0}</b><span>独立来源</span></div><div><b>${(+ev.corr || 0).toFixed(2)}</b><span>印证系数</span></div><div><b>${(+ev.contra || 0).toFixed(2)}</b><span>冲突系数</span></div><div><b>${(ev.excluded || []).length}</b><span>已排除</span></div></div>
       ${claims || '<p class="dim">没有抽到可核对的断言。</p>'}
       ${excl ? `<section class="excl"><div class="ev-h mono"><span>EXCLUDED · 已排除</span><span>不计入独立来源</span></div><ul>${excl}</ul></section>` : ''}
       ${papers || fs ? `<section class="extras"><div class="ev-h mono"><span>PAPERS &amp; SNAPSHOTS</span><span>仅供参考，不加分</span></div><ul>${papers}${fs ? `<li><span class="eng e-wayback">快照</span>最早快照 ${esc(fs.ts || '')} <a href="${esc(fs.url)}" target="_blank" rel="noopener">↗</a></li>` : ''}</ul></section>` : ''}
@@ -568,19 +582,19 @@
     const cl = best.claims.find((x) => x.id === (c && c.claimId)) || {};
     const hosts = [...new Set(ev.claims.flatMap((x) => (x.sources || []).map((s) => s.author || s.host)))].slice(0, 4);
     box.hidden = false;
-    box.innerHTML = `<div class="pick-k mono"><span>KANSHAN PICK · 看山闻到</span><span>X-${pad(best.rank + 1)}</span></div>
+    box.innerHTML = `<div class="pick-k"><strong>看山闻到</strong><span class="mono">PICK / X-${pad(best.rank + 1)}</span></div>
       <div class="pick-b">
-        <div class="pick-score"><b>${Math.round(best.s.total)}</b><span class="mono">/100</span></div>
+        <div class="pick-score"><b>${Math.round(best.s.total)}</b><span class="mono">/ 100</span></div>
         <div class="pick-m">
           <h3>${esc(best.title)}</h3>
-          <p>这位的说法，有 <b>${n}</b> 个互不相识的人也这么说${hosts.length ? `：${hosts.map(esc).join('、')}` : ''}。</p>
+          <p><b>${n}</b> 个独立来源提供印证${hosts.length ? `<span class="pick-hosts">${hosts.map(esc).join('、')}</span>` : ''}</p>
           ${cl.text ? `<blockquote>${esc(cl.text)}</blockquote>` : ''}
           <div class="actions"><button class="primary" id="pickGo">看这条回答</button><button class="ghost" id="pickEv">证据档案</button></div>
         </div>
       </div>`;
     $('#pickGo').onclick = () => { const el = $(`.card[data-id="${CSS.escape(best.id)}"]`); if (el) flash(el); };
     $('#pickEv').onclick = () => openDrawer(best);
-    KS.set('land', `闻到了！<b>${esc(best.author)}</b> 的说法有 <b>${n}</b> 个互不相识的人也这么说。`);
+    KS.set('land', `闻到了！<b>${esc(best.author)}</b> 的回答中，有细节得到 <b>${n}</b> 个独立来源印证。`);
     KS.flyTo(box);
   }
 
@@ -611,8 +625,8 @@
     ];
     $('#aboutBody').innerHTML = `
       <div class="label mono">METHOD FILE · M-001</div>
-      <h2>我们不问“是不是 AI 写的”，<br/>只问“有没有真人经历过、有没有别人能印证”。</h2>
-      <p class="lead">措辞能改写，三个互不相识的人在不同地方讲出同一个细节，改写不出来。传统 AI 检测看文字统计特征，会误伤文风工整的真人；我们看的是<b>文本之外的证据</b>。</p>
+      <h2>一个回答的真实度，是怎么算出来的？</h2>
+      <p class="lead">从回答里提取具体的亲历细节，再去独立来源核对。你可以沿着每一项分数，查到对应的原文与证据。</p>
       <h3><span class="mono">01</span> 五条标准</h3>
       <div class="crit">${CRIT.map((c, i) => `<div><span class="mono">C-${pad(i + 1, 2)} · ${c[1]}</span><b>${c[0]}</b><p>${c[2]}</p></div>`).join('')}</div>
       <h3><span class="mono">02</span> 公式与常量 ${C ? '<span class="tag mono sem">LIVE · shared/score.js</span>' : '<span class="tag mono">FALLBACK</span>'}</h3>
@@ -655,7 +669,7 @@ H    = ${h.wSolid}·证据扎实 + ${h.wLogic}·逻辑缜密 + ${h.wAgree}·认�
   draft.addEventListener('input', selfCheck);
   function selfCheck() {
     const t = draft.value.trim(), out = $('#selfOut');
-    if (!t || !W.Signals) { out.innerHTML = '<div class="empty">在左侧输入文字，这里实时显示人味雷达。</div>'; return; }
+    if (!t || !W.Signals) { out.innerHTML = '<div class="empty"><b>亲历雷达</b><span>输入草稿后，在这里查看逐句标注。</span></div>'; return; }
     const { analyze, highlight, SIGNALS } = W.Signals;
     const a = analyze(t);
     const pos = SIGNALS.filter((s) => s.kind === '+');

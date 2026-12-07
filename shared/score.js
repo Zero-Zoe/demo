@@ -39,7 +39,7 @@
   function finalScore(o) {
     o = o || {};
     const E = clamp(num(o.E), 0, 100), corr = clamp(num(o.corr), 0, 1), corrLex = clamp(num(o.corrLexical != null ? o.corrLexical : o.corr), 0, 1);
-    const contra = clamp(num(o.contra), 0, 1), copy = o.copy ? 1 : 0;
+    const contra = clamp(num(o.contra), 0, 1), copy = num(o.copy) === 1 ? 1 : 0;
     const L = clamp(num(o.llm && typeof o.llm === 'object' ? o.llm.L : o.llm), -CONST.llmMax, CONST.llmMax);
     const n = num(o.n);
     const parts = [
@@ -49,9 +49,11 @@
       { id: 'copy', label: '抄袭/转载', pts: r2(-CONST.wCopy * copy), max: 0, reason: copy ? '与他人内容高度重合' : '未发现', evidence: [] },
       { id: 'llm', label: '类型化判断 L', pts: r2(L), max: CONST.llmMax, reason: L ? `System-One 校正 ${L}` : '未启用/中性', evidence: [] },
     ];
-    let sum = parts.reduce((s, p) => s + p.pts, 0);
-    const total = r2(clamp(sum, 0, 100));
-    if (r2(total - sum)) parts.push({ id: 'clamp', label: '截断到 0–100', pts: r2(total - sum), max: 0, reason: '总分限定在 0–100', evidence: [] });
+    // 所有展示项精确到 0.01 分，先以整数相加，再计算截断项。
+    const cents = parts.reduce((sum, p) => sum + Math.round(p.pts * 100), 0);
+    const totalCents = clamp(cents, 0, 10000);
+    const total = totalCents / 100;
+    if (totalCents !== cents) parts.push({ id: 'clamp', label: '截断到 0–100', pts: (totalCents - cents) / 100, max: 0, reason: '总分限定在 0–100', evidence: [] });
     const modelPts = r2(clamp(CONST.wCorr * (corr - corrLex) + L, -CONST.modelPtsMax, CONST.modelPtsMax));
 
     const b = CONST.badge, badges = [];

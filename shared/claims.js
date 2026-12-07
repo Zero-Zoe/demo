@@ -24,7 +24,7 @@
     place: new RegExp('(?:' + CITY + '|[\\u4e00-\\u9fa5]{2,4}(?:区|街道|镇|村|路|街|小区|地铁站|高铁站|广场))', 'g'),
     timeSpecific: /(?:(?:19|20)\d{2}\s*年(?:\d{1,2}\s*月)?(?:\d{1,2}\s*[日号])?|\d{1,2}\s*月(?:份)?(?:\d{1,2}\s*[日号])?|\d{1,2}\s*[日号]|\d+\s*(?:年|个月|周|天|小时|分钟)(?:前|后|之后|以后|内|多))/g,
     timeVague: /(?:去年|前年|今年|上个?月|上周|那年|当年|当时|那时|如今|目前|现在|大[一二三四](?![学家])|(?<!考)研[一二三](?![战究])|高[一二三](?![级])|初[一二三](?![级])|早上|晚上|凌晨|周[一二三四五六日末]|国庆|春节|暑假|寒假|毕业|第[一二三四五六七八九十]+[次回遍]|以前|后来)/g,
-    num: /(\d[\d,]*(?:\.\d+)?)\s*(万|千|百|元|块|港币|港元|人民币|美元|k|K|w|W|分|小时|分钟|个月|年|周|天|次|斤|公斤|kg|平米|平方米|平|%|倍|岁|篇|家|个|所|位|份|名|人|条|套|间|米|公里|km|秒|万元|亿)/g,
+    num: /(\d[\d,]*(?:\.\d+)?)\s*(万元|万|千|百|元|块|港币|港元|人民币|美元|k|K|w|W|分钟|分|小时|个月|年|周|天|次|斤|公斤|kg|平米|平方米|平|%|倍|岁|篇|家|个|所|位|份|名|人|条|套|间|米|公里|km|秒|亿)/g,
     cnNum: /([一二两三四五六七八九十百]+)\s*(次|回|年|个月|天|周|遍|分钟|小时|两|斤|箱|套|间|位|个|家)/g,
     event: /(?:开户|办理|申请|通关|通勤|租房|退租|续租|搬家|搬回|入职|离职|裸辞|考研|二战|上岸|挂科|补考|考试|科目[一二三四]|科[二三四]|挂了|通过|获得|摘得|获奖|成立|发布|上线|落地|收官|签约|面试|录取|被拒|审核|转账|汇款|入金|出金|存款|取款|贷款|买房|卖房|投诉|骗|坑|押金|中介|合同|培训|报名|提交|参赛|路演|决赛)/g,
   };
@@ -96,8 +96,8 @@
     const cache = new Map();
     return (t) => {
       if (cache.has(t)) return cache.get(t);
-      let r = q.includes(t);
-      if (!r && texts.length >= 3) r = texts.filter((x) => x.includes(t)).length / texts.length >= THEME_POOL_RATIO;
+      let r = q.includes(t) || (q.includes('深港') && (t === '深圳' || t === '香港'));
+      if (!r && texts.length) r = texts.filter((x) => x.includes(t)).length / texts.length >= THEME_POOL_RATIO;
       cache.set(t, r);
       return r;
     };
@@ -111,12 +111,18 @@
       let start = m.index, end = m.index + m[0].length;
       while (start < end && /\s/.test(text[start])) start++;
       while (end > start && /\s/.test(text[end - 1])) end--;
-      if (end - start < 6) continue;
-      if (end - start > MAX_CLAIM_LEN) { // 过长：按逗号截到上限内
-        const cut = text.lastIndexOf('，', start + MAX_CLAIM_LEN);
-        end = cut > start + 20 ? cut : start + MAX_CLAIM_LEN;
+      while (end - start >= 6) {
+        let stop = end;
+        if (stop - start > MAX_CLAIM_LEN) {
+          const limit = start + MAX_CLAIM_LEN;
+          const comma = text.lastIndexOf('，', limit - 1);
+          stop = comma >= start + 20 ? comma + 1 : limit;
+          if (/[\uD800-\uDBFF]/.test(text[stop - 1])) stop--;
+        }
+        out.push({ start, end: stop });
+        start = stop;
+        while (start < end && /\s/.test(text[start])) start++;
       }
-      out.push({ start, end });
     }
     return out;
   }
@@ -139,17 +145,21 @@
       if (!type) continue;
       const seen = new Set();
       let sum = 0;
+      const topicWords = [];
       for (const x of list) {
         const k = x.kind + '|' + x.text;
         if (seen.has(k)) continue;
         seen.add(k);
-        sum += x.w * (isTheme(x.text) ? THEME_FACTOR : 1);
+        const word = x.kind === 'num' ? x.v + x.unit : x.text;
+        const topic = isTheme(x.text) || (word !== x.text && isTheme(word));
+        if (topic) topicWords.push(word);
+        sum += x.w * (topic ? THEME_FACTOR : 1);
       }
-      cands.push({ text: s, start, end, type, anchors, checkability: +Math.min(1, sum / CHECK_NORM).toFixed(3) });
+      cands.push({ text: s, start, end, type, anchors, topicWords, checkability: +Math.min(1, sum / CHECK_NORM).toFixed(3) });
     }
     cands.sort((a, b) => b.checkability - a.checkability || a.start - b.start);
     return cands.slice(0, MAX_CLAIMS).sort((a, b) => a.start - b.start)
-      .map((c, i) => ({ id: 'c' + (i + 1), text: c.text, start: c.start, end: c.end, type: c.type, anchors: c.anchors, checkability: c.checkability }));
+      .map((c, i) => ({ id: 'c' + (i + 1), text: c.text, start: c.start, end: c.end, type: c.type, anchors: c.anchors, topicWords: c.topicWords, checkability: c.checkability }));
   }
 
   /** 检索词：去第一人称与虚词，org/place + event + 数字/时间，≤20 字 */

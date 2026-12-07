@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 250" fill="none">
+  <defs>
+    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M0 0h16M0 0v16" stroke="#798887" opacity=".15" stroke-width=".8"/></pattern>
+    <pattern id="ruler" width="7" height="11" patternUnits="userSpaceOnUse"><path d="M.5 6v5" stroke="#7a8787"/></pattern>
+    <g id="terrain" stroke="#97a5a0" stroke-width="1">
+      <path d="M-40 148C10 199 60 141 66 107S131 72 125 36 163 9 189-23"/>
+      <path d="M-40 141C9 191 52 139 58 105S124 69 117 35 156 5 180-24"/>
+      <path d="M-40 133C10 183 45 136 50 102S116 68 110 31 148 2 174-24"/>
+      <path d="M-40 125C10 173 38 131 42 100S108 65 102 28 141-1 166-25"/>
+      <path d="M-40 117C9 164 31 126 34 98S99 62 94 25 133-5 158-25"/>
+      <path d="M-40 110C7 154 25 120 26 95S91 59 86 22 125-9 150-26"/>
+      <path d="M-40 102C4 145 17 115 18 92S82 56 78 19 117-13 142-27"/>
+    </g>
+  </defs>
+  <path fill="url(#grid)" d="M0 0h430v250H0z"/>
+  <g opacity=".38"><use href="#terrain" transform="translate(-27 -27)"/><use href="#terrain" transform="translate(460 280) rotate(180)"/></g>
+  <g stroke="#7e9393" opacity=".58">
+    <circle cx="215" cy="125" r="96" stroke-dasharray="2 5"/>
+    <circle cx="215" cy="125" r="83" stroke-width=".7"/>
+    <path d="M215 23v11m0 182v11M112 125h11m184 0h11M139 49l6 6m140 140 6 6m0-152-6 6m-140 140-6 6"/>
+    <path d="M12 125h8m390 0h8M215 6v9m0 220v9"/>
+  </g>
+  <path d="M30 233h57v8H30z" fill="url(#ruler)"/>
+</svg>

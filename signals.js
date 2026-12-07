@@ -110,13 +110,15 @@
 
   const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function highlight(text, spans) {
-    const sorted = [...spans].sort((a, b) => a.start - b.start || b.end - a.end);
+    const sorted = (Array.isArray(spans) ? spans : []).filter((s) =>
+      s && Number.isInteger(s.start) && Number.isInteger(s.end) && s.start >= 0 && s.end > s.start && s.end <= text.length
+    ).sort((a, b) => a.start - b.start || b.end - a.end);
     let out = '';
     let pos = 0;
     for (const sp of sorted) {
       if (sp.start < pos) continue; // 跳过重叠
       out += esc(text.slice(pos, sp.start));
-      out += `<mark class="sig sig-${sp.kind === '+' ? 'pos' : 'neg'}" data-sig="${sp.id}">${esc(text.slice(sp.start, sp.end))}</mark>`;
+      out += `<mark class="sig sig-${sp.kind === '+' ? 'pos' : 'neg'}" data-sig="${esc(String(sp.id))}">${esc(text.slice(sp.start, sp.end))}</mark>`;
       pos = sp.end;
     }
     return out + esc(text.slice(pos));

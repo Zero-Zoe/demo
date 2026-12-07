@@ -67,20 +67,26 @@
 
   const get = (it) => ({
     url: it.url || it.Url || '',
-    id: it.id || it.ContentID || '',
+    id: String(it.id ?? it.ContentID ?? '').replace(/^[zg]:(?=-?\d+$)/, ''),
     title: it.title || it.Title || '',
     text: it.text || it.ContentText || '',
     author: String(it.author || it.AuthorName || '').trim(),
-    host: it.host || hostOf(it.url || it.Url || ''),
+    host: String(it.host || hostOf(it.url || it.Url || '')).toLowerCase(),
     engine: it.engine || '',
   });
   function hostOf(u) { const m = /^https?:\/\/([^/?#]+)/i.exec(u || ''); return m ? m[1].toLowerCase() : ''; }
   const isAnon = (a) => C.ANON.test(a);
 
-  function sameAuthor(t, c) {
-    if (isAnon(t.author) || isAnon(c.author) || t.author !== c.author) return false;
-    if (t.engine === 'global' || c.engine === 'global') return !!t.host && t.host === c.host;
-    return true;
+  function samePlatform(x, y) {
+    const global = (s) => s.engine === 'global' || (!s.engine && s.host && !/(^|\.)zhihu\.com$/.test(s.host));
+    return (!global(x) && !global(y)) || Boolean(x.host && x.host === y.host);
+  }
+
+  const sameItem = (x, y) => Boolean((x.url && x.url === y.url) || (x.id && x.id === y.id));
+  const sameAuthor = (x, y) => !isAnon(x.author) && x.author === y.author && samePlatform(x, y);
+  function sameFamily(x, y) {
+    const family = accountFamily(x.author);
+    return Boolean(family && family === accountFamily(y.author) && samePlatform(x, y));
   }
 
   /** 账号矩阵：同一机构的多个马甲常共享 2 字前缀（如“臻为小路/臻为Z君/臻为出行”）。匿名与“知乎用户xxx”除外。 */
@@ -94,6 +100,14 @@
   function filterIndependent(target, candidates) {
     const T = get(target || {});
     const tSh = shingles(T.text);
+    // 最长公共子串 ≥40 等价于共享至少一个完整的 40 字窗口。
+    const longShingles = shingles(T.text, C.REPRINT_LCS);
+    const sharesPassage = (text) => {
+      const s = strip(text);
+      for (let i = 0; i + C.REPRINT_LCS <= s.length; i++)
+        if (longShingles.has(s.slice(i, i + C.REPRINT_LCS))) return true;
+      return false;
+    };
     const excluded = [], keptIdx = [];
     candidates = candidates || [];
     const info = candidates.map((c) => {
@@ -103,10 +117,10 @@
     candidates.forEach((c, i) => {
       const x = info[i];
       let reason = null;
-      if ((T.url && x.url && T.url === x.url) || (T.id && x.id && String(T.id) === String(x.id))) reason = 'self';
+      if (sameItem(T, x)) reason = 'self';
       else if (sameAuthor(T, x)) reason = 'same_author';
-      else if (accountFamily(T.author) && accountFamily(T.author) === accountFamily(x.author)) reason = 'same_upstream';
-      else if (T.text && x.text && (jaccard(tSh, x.sh) >= C.REPRINT_JACCARD || lcsLen(T.text, x.text) >= C.REPRINT_LCS)) reason = 'reprint';
+      else if (sameFamily(T, x)) reason = 'same_upstream';
+      else if (T.text && x.text && (jaccard(tSh, x.sh) >= C.REPRINT_JACCARD || sharesPassage(x.text))) reason = 'reprint';
       if (reason) excluded.push(Object.assign({}, c, { reason })); else keptIdx.push(i);
     });
     // 并查集聚簇
@@ -116,7 +130,7 @@
       const x = info[keptIdx[a]], y = info[keptIdx[b]];
       let shared = 0;
       for (const n of x.nums) if (y.nums.has(n)) shared++;
-      if (jaccard(x.sh, y.sh) >= C.CLUSTER_JACCARD || (x.nt && x.nt === y.nt) || shared >= C.CLUSTER_SHARED_NUMBERS || (accountFamily(x.author) && accountFamily(x.author) === accountFamily(y.author))) {
+      if (jaccard(x.sh, y.sh) >= C.CLUSTER_JACCARD || (x.nt && x.nt === y.nt) || shared >= C.CLUSTER_SHARED_NUMBERS || sameFamily(x, y) || sameAuthor(x, y) || sameItem(x, y)) {
         parent.set(find(keptIdx[a]), find(keptIdx[b]));
       }
     }
