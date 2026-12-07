@@ -2,6 +2,20 @@
 
 12 个镜头，约 2 分 27 秒，1920 × 1080。两张档案标题卡之间是产品实录。从第一个示例「深圳湾口岸过关要多久」进入，追一条回答的证据和分数，再看读者怎样给出有理由的评价。
 
+## 依赖与备选方案
+
+| 环节 | 默认依赖 | 备选方案 |
+|---|---|---|
+| 运行时 | Node.js ≥ 18（含 npm） | — |
+| 录屏浏览器 | Playwright 自带 Chromium（`npm run setup` 下载，约 150 MB） | `--browser msedge`（Windows 自带 Edge）或 `--browser chrome`，配合 `npm run setup:edge` 免下载 |
+| 配音 | `msedge-tts` → 微软 Edge 在线 TTS（需联网，默认音色 `zh-CN-XiaoxiaoNeural`） | ① 换网络（手机热点）重跑，已成功的镜头会缓存；② `--voice zh-CN-YunxiNeural` 等换音色；③ 自己录音放进 `out/audio/<镜头id>.mp3`（见“配音与录制参数”） |
+| 合成 | `ffmpeg-static`（`npm i` 时下载，约 80 MB；国内可设 `FFMPEG_BINARIES_URL` 镜像） | 设置环境变量 `FFMPEG_PATH` 指向系统已装的 ffmpeg |
+| 字幕字体 | Windows 微软雅黑 / macOS 苹方 / Linux Noto Sans CJK SC | `--no-subs` 出无字幕版，`out/kanshan.srt` 单独交付 |
+| 被录制的产品 | 本地 `node app/server.js`（零依赖，无需凭证，`--snapshot` 走离线快照） | `--url` 指向另一台已运行本服务的机器；纯静态预览（GitHub Pages）没有投票接口，录到“有理由评价”镜头会失败，不建议 |
+| 磁盘与时间 | 约 400 MB（含 Chromium）；首次 10–15 分钟，之后约 3 分钟 | 用 Edge 时约 250 MB |
+
+都不行时：视频是加分项，不影响提交。体验链接、计划书和宣传图（`app/docs/poster.png`）已足够完成必填项。
+
 ## 按系统出片
 
 所有系统都需要 Node 18 或更高版本（https://nodejs.org 下载 LTS），以及能连上微软 Edge TTS 的网络（用于中文配音）。不需要知乎凭证，也不消耗检索额度。全程无需录屏和剪辑，约 10–15 分钟（首次安装占大头）。

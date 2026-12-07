@@ -30,6 +30,18 @@ npm test                          # 全部模块测试
 
 无凭证、额度耗尽或静态托管时，6 个湾区示例自动使用离线快照（预热时完整检索与印证），仍可完整演示。
 
+### 依赖与备选方案
+
+| 环节 | 默认 | 备选 / 降级 |
+|---|---|---|
+| 服务端 | Node.js ≥ 18，零第三方依赖，无数据库 | — |
+| 检索 | 知乎开放平台搜索 + 全网搜索（需 Access Secret） | 无凭证 / 频控 / 额度耗尽 → 离线快照；静态托管（GitHub Pages）→ 只读快照版 |
+| 端侧语义 | transformers.js 3.8.1 + bge-small-zh-v1.5 int8，自托管于 `public/vendor`、`public/models`（首次约 46 MB，之后浏览器缓存） | 浏览器不支持 WebAssembly 或加载失败 → 自动退回纯字面印证，分数仍可复算 |
+| 学术 / 存档佐证 | OpenAlex、Wayback Machine（可选，3 秒超时） | 不可达时不显示该栏，不影响总分 |
+| 投票存储 | `data/votes.json` | 目录只读 → 内存存储（重启清空） |
+| 刘看山 | 手写 WebGL 3D | 不支持 WebGL → 待机 GIF；系统开启“减少动态效果” → 静态图 |
+| 部署 | AiWorks（`scripts/build-dist.sh` 生成 ZIP，≤ 50 MiB） | 任意能跑 Node 的主机；或 `dist/pages` 静态托管 |
+
 ## 架构
 
 ```

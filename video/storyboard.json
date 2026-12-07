@@ -86,8 +86,8 @@
       "narration": "还有“有理由点赞”和“有理由反对”。你觉得这段证据扎实，他觉得那句逻辑有误，各自划出原话来，也各自说一句理由。",
       "minSec": 12,
       "actions": [
-        { "type": "click", "sel": "why" },
-        { "type": "click", "sel": "vote" },
+        { "type": "click", "sel": ".card:has(.text mark.claim.corroborated) .why" },
+        { "type": "click", "sel": ".card:has(.text mark.claim.corroborated) button.vote-open" },
         { "type": "click", "sel": ".card.vote-open .more" },
         { "type": "selectText", "sel": ".card.vote-open .text mark.claim.corroborated" },
         { "type": "waitFor", "sel": ".card.vote-open .vquote.has" },

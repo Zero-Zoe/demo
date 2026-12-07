@@ -37,7 +37,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const warn = m => console.warn('[警告] ' + m);
 
 function ffmpegPath() {
-  try { return require('ffmpeg-static'); } catch { throw new Error('缺少 ffmpeg-static，请先运行 npm run setup'); }
+  if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH; // 备选：系统自带 ffmpeg
+  try { return require('ffmpeg-static'); } catch { throw new Error('缺少 ffmpeg：请运行 npm run setup，或设置 FFMPEG_PATH 指向系统 ffmpeg'); }
 }
 
 // 用 ffmpeg -i 的 stderr 解析时长（避免依赖 ffprobe）
