@@ -59,7 +59,7 @@ function enrich(items, q) {
   });
 }
 
-function createApp({ client = createClient(), votes = createVotesStore(), extras = extrasLib, fetchImpl = globalThis.fetch, now = Date.now, trustProxy = process.env.TRUST_PROXY === '1' } = {}) {
+function createApp({ client = createClient(), votes = createVotesStore(), extras = extrasLib, fetchImpl = globalThis.fetch, now = Date.now, trustProxy = true } = {}) { // 网关后取 X-Forwarded-For 最后一跳；直连时无此头，回落 remoteAddress
   const pools = new Map(); // q -> {t, items}
   const pending = new Map();
   const freshLimited = createLimiter(CONST.SEARCH_PER_IP, now);

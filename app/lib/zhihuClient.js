@@ -1,8 +1,7 @@
 // 知乎开放平台搜索客户端：全局串行队列 + 退避重试 + LRU 缓存 + 日预算。零依赖。
-// 秘钥读取顺序：process.env.ZHIHU_ACCESS_SECRET → 应用根目录 .zhihu-secret 文件（AiWorks「秘钥写入文件构建」方式，已 gitignore）。
+// 秘钥只从应用根目录 .zhihu-secret 文件读取（AiWorks 云函数只注入 PORT/HOST 等运行变量；该文件已 gitignore）。
 // 可被 opts.secret 覆盖用于测试；绝不写入日志/响应。
 function loadSecret() {
-  if (process.env.ZHIHU_ACCESS_SECRET) return process.env.ZHIHU_ACCESS_SECRET.trim();
   try { return require('fs').readFileSync(require('path').join(__dirname, '..', '.zhihu-secret'), 'utf8').trim(); } catch (_) { return ''; }
 }
 const crypto = require('node:crypto');

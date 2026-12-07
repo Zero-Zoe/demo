@@ -23,7 +23,7 @@
 
 ```bash
 cd app                            # 仓库根目录下的 app/
-export ZHIHU_ACCESS_SECRET=...    # 知乎开放平台 Access Secret（或在 app/ 放一行 .zhihu-secret 文件，已 gitignore）
+# 知乎开放平台 Access Secret 写成一行放在 app/.zhihu-secret（已 gitignore；AiWorks 云函数不注入自定义环境变量）
 npm start                         # http://localhost:3000   （Node ≥ 18，零第三方依赖，无数据库）
 npm test                          # 全部模块测试
 ```
@@ -40,7 +40,7 @@ npm test                          # 全部模块测试
 | 学术 / 存档佐证 | OpenAlex、Wayback Machine（可选，3 秒超时） | 不可达时不显示该栏，不影响总分 |
 | 投票存储 | `data/votes.json` | 目录只读 → 内存存储（重启清空） |
 | 刘看山 | 手写 WebGL 3D | 不支持 WebGL → 待机 GIF；系统开启“减少动态效果” → 静态图 |
-| 部署 | AiWorks（`scripts/build-dist.sh` 生成 ZIP，≤ 50 MiB） | 任意能跑 Node 的主机；或 `dist/pages` 静态托管 |
+| 部署 | AiWorks 源码部署（`scripts/build-dist.sh` 按 deploy-helper 1.2.2 协议生成 `_tmp/backend.deploy.json`、`cloudbaserc.json`、`scf_bootstrap`，ZIP ≤ 50 MiB） | 任意能跑 Node 的主机；或 `dist/pages` 静态托管 |
 
 ## 架构
 
