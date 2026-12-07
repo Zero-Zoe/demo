@@ -4,13 +4,13 @@
   --mute:#596676; --line:#d6dadd; --line2:#e6e8e9;
   --blue:#1772f6; --link:#145fc6; --zh:var(--link); --ice:#ebf5ff;
   --gold:#d9a35b; --gold2:#faf0df; --gold3:#805719; --rust:#994331; --rust2:#fbefeb;
-  --sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Microsoft YaHei","Source Han Sans SC","Noto Sans CJK SC","Noto Sans SC","WenQuanYi Micro Hei",sans-serif; /* 与知乎网页一致的系统字体栈 */
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
   --t:160ms ease; --width:1168px;
 }
 * { box-sizing:border-box }
 html { -webkit-text-size-adjust:100%; scroll-padding-top:76px }
-body { margin:0; min-height:100vh; display:flex; flex-direction:column; color:var(--ink); background:var(--bg); font:15px/1.65 var(--sans) }
+body { margin:0; min-height:100vh; display:flex; flex-direction:column; color:var(--ink); background:var(--bg); font:15px/1.67 var(--sans) }
 button,input,textarea { font:inherit; color:inherit }
 button { cursor:pointer }
 a { color:var(--link); text-underline-offset:3px }
