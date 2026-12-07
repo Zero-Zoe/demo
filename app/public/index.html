@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#f6f6f5" />
   <link rel="icon" href="./assets/mark.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./auth.css">
 </head>
 <body>
   <header class="top">
@@ -38,6 +39,7 @@
       </div>
       <section class="example-bank" aria-labelledby="examplesTitle">
         <div class="bank-head"><h2 id="examplesTitle">从一个问题开始</h2><span class="mono">QUERY INDEX / 06</span></div>
+        <svg id="exampleSymbols" data-inline-symbols="./assets/files.svg" aria-hidden="true" width="0" height="0" style="position:absolute"></svg>
         <div class="examples" id="examples"></div>
       </section>
       <div class="rail">
@@ -55,10 +57,10 @@
       </div>
       <div class="feed">
         <div id="banner" class="banner" role="status" hidden></div>
-        <div id="model" class="model" hidden>
+        <button type="button" id="model" class="model" aria-haspopup="dialog" aria-controls="modelDialog" hidden>
           <span class="mono">ON-DEVICE</span><span id="modelTxt">端侧模型 0%</span>
-          <div class="bar"><i id="modelBar"></i></div>
-        </div>
+          <span class="bar"><i id="modelBar"></i></span><span class="model-detail">详情 ›</span>
+        </button>
         <div id="toolbar" class="toolbar" hidden></div>
         <div id="results" class="results"></div>
       </div>
@@ -91,6 +93,14 @@
   </aside>
   <div class="scrim" id="scrim" hidden></div>
 
+  <dialog id="modelDialog" class="privacy model-dialog" aria-labelledby="modelTitle" aria-describedby="modelReason">
+    <div class="model-head"><h3 id="modelTitle">端侧模型</h3><button type="button" id="modelClose" class="x" aria-label="关闭" autofocus>×</button></div>
+    <strong id="modelStatus"></strong>
+    <p id="modelReason"></p>
+    <p id="modelCache"></p>
+    <div class="row"><button type="button" class="primary" id="modelReload">重新加载</button><button type="button" class="ghost" id="modelReset">删除本地数据</button></div>
+  </dialog>
+
   <dialog id="privacy" class="privacy" aria-labelledby="privacyTitle">
     <div class="label mono">PRIVACY NOTICE · P-001</div>
     <h3 id="privacyTitle">提交前，请确认评价如何保存</h3>
@@ -103,9 +113,11 @@
   </dialog>
 
   <footer>
-    <span>知乎黑客松 S3 · 参赛作品</span><span>内容来自知乎开放平台摘录，版权归原作者</span><span class="mono">KANSHAN / VERITAS · V2.0</span>
+    <span>知乎黑客松 S3 · 参赛作品</span><span>内容来自知乎开放平台摘录，版权归原作者</span><span class="mono">KANSHAN / VERITAS · V0.1.7</span>
   </footer>
 
+  <!-- scripts:begin -->
+  <script src="./net.js"></script>
   <script src="./signals.js"></script>
   <script src="./shared/claims.js"></script>
   <script src="./shared/independence.js"></script>
@@ -114,6 +126,8 @@
   <script src="./embed.js"></script>
   <script src="./kanshan3d.js"></script>
   <script src="./votes.js"></script>
+  <script src="./auth.js"></script>
   <script src="./app.js"></script>
+  <!-- scripts:end -->
 </body>
 </html>

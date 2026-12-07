@@ -6,6 +6,8 @@ const path = require('node:path');
 const { createClient, BudgetError } = require('./lib/zhihuClient');
 const { createVotesStore, validUrl, browserAgg, LIMIT } = require('./lib/votesStore');
 const { createLimiter } = require('./lib/rateLimit');
+const { createAuth } = require('./lib/auth');
+const { version } = require('./package.json');
 const extrasLib = require('./lib/extras');
 
 const PUBLIC = path.join(__dirname, 'public');
@@ -59,7 +61,9 @@ function enrich(items, q) {
   });
 }
 
-function createApp({ client = createClient(), votes = createVotesStore(), extras = extrasLib, fetchImpl = globalThis.fetch, now = Date.now, trustProxy = true } = {}) { // 网关后取 X-Forwarded-For 最后一跳；直连时无此头，回落 remoteAddress
+function createApp({ client = createClient(), votes = createVotesStore(), extras = extrasLib, fetchImpl = globalThis.fetch,
+  now = Date.now, trustProxy = true, oauthKeyFile, oauthBase, redirectUri } = {}) {
+  const auth = createAuth({ oauthKeyFile, oauthBase, redirectUri, fetchImpl, now });
   const pools = new Map(); // q -> {t, items}
   const pending = new Map();
   const freshLimited = createLimiter(CONST.SEARCH_PER_IP, now);
@@ -213,6 +217,7 @@ function createApp({ client = createClient(), votes = createVotesStore(), extras
 
   async function handler(req, res) {
     try {
+      if (req.url.startsWith('/auth/')) res.setHeader('Referrer-Policy', 'no-referrer');
       let u, pathname;
       try {
         if (!req.url.startsWith('/') || req.url.startsWith('//')) throw new Error();
@@ -222,19 +227,27 @@ function createApp({ client = createClient(), votes = createVotesStore(), extras
       if (pathname.includes('\\') || pathname.includes('\0') || pathname.split('/').some((part) => part.startsWith('.') && part !== '.'))
         return send(res, 403, 'forbidden', 'text/plain');
       const route = u.pathname;
-      const routes = ['/api/health', '/api/search', '/api/verify', '/api/extras', '/api/votes'];
+      if (route.startsWith('/auth/') || (route === '/' && (u.searchParams.has('authorization_code') || u.searchParams.has('code')))) {
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        return await auth.handle(req, res, u, send);
+      }
+      const routes = ['/api/config', '/api/health', '/api/search', '/api/verify', '/api/extras', '/api/votes'];
       if (route.startsWith('/api/') && !routes.includes(route)) return send(res, 404, { error: 'not found' });
       const methods = route === '/api/votes' ? ['GET', 'HEAD', 'POST', 'OPTIONS'] : ['GET', 'HEAD', 'OPTIONS'];
       const allow = { Allow: methods.join(', ') };
       if (req.method === 'OPTIONS') return send(res, 204, '', 'text/plain', allow);
       if (!methods.includes(req.method)) return send(res, 405, { error: '请求方法不支持' }, undefined, allow);
+      const gated = ['/api/search', '/api/verify', '/api/extras'].includes(route) || (route === '/api/votes' && req.method === 'POST');
+      const user = gated && auth.session(req);
+      if (gated && auth.settings.required && !user) return send(res, 401, { error: { code: 'LOGIN_REQUIRED' } });
       const ip = (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress;
       const q = (u.searchParams.get('q') || '').trim();
       if (['/api/search', '/api/verify', '/api/extras'].includes(route) && (!q || [...q].length > CONST.Q_MAX))
         return send(res, 400, { error: '请输入 1–60 字的问题' });
       const id = (u.searchParams.get('id') || '').trim();
       switch (route) {
-        case '/api/health': return send(res, 200, { ok: true, credential: client.hasCredential(), budget: client.budget() });
+        case '/api/config': return send(res, 200, { auth: auth.settings, version });
+        case '/api/health': return send(res, 200, { ok: true, version, credential: client.hasCredential(), budget: client.budget() });
         case '/api/search': {
           if (!client.hasCredential()) return send(res, 503, { error: '未配置知乎开放平台凭证', degrade: 'snapshot' });
           const { pool, cached } = await buildPool(q, ip);
@@ -276,7 +289,11 @@ function createApp({ client = createClient(), votes = createVotesStore(), extras
             const { value: body, status } = await readBody(req);
             if (status === 413) return send(res, 413, { ok: false, error: '请求体过大' });
             if (!body) return send(res, 400, { ok: false, error: '请求体不是合法 JSON' });
-            const r = votes.add(body);
+            // 存储以 URL / cid 为一条投票的主键。登录后使用签名会话里的 sub，
+            // 同一账号在不同浏览器更新同一票；忽略客户端自报的账号标识。
+            const vote = user && typeof body === 'object' && !Array.isArray(body)
+              ? { ...body, sub: user.sub, cid: user.sub } : body;
+            const r = votes.add(vote);
             return send(res, r.ok ? 200 : r.status, r.ok ? r : { ok: false, error: r.error });
           }
           const urls = (u.searchParams.get('urls') || '').split(',').map((s) => s.trim()).filter(Boolean);

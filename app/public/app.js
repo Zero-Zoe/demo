@@ -15,9 +15,8 @@
   const PARAMS = new URLSearchParams(location.search);
   const MOCK = PARAMS.has('mock');
   const MOCK_STATE = PARAMS.get('state') || ''; // 开发：empty | error | quota | nocred
-  const EMBED_OFF = PARAMS.get('embed') === '0';
   const CFG = {
-    verifyTop: 3, expMin: 60, embedTimeout: 20000, windowMax: 120,
+    verifyTop: 3, expMin: 60, windowMax: 120,
     examples: [
       { tag: '深圳湾口岸', q: '深圳湾口岸过关要多久', slug: 'shenzhen-bay-port' },
       { tag: '深港通勤', q: '深港跨境通勤是什么体验', slug: 'shenzhen-hk-commute' },
@@ -65,10 +64,12 @@
   })();
 
   // ---------- 示例 ----------
+  const symbols = $('#exampleSymbols');
+  const sprite = symbols.childElementCount ? '' : symbols.dataset.inlineSymbols;
   const exampleArt = ['port', 'rail', 'bank', 'tower', 'key', 'books'];
   $('#examples').innerHTML = CFG.examples.map((e, i) =>
     `<button class="example" type="button" data-q="${esc(e.q)}" title="${esc(e.q)}">
-      <svg class="file-art" viewBox="0 0 80 60" aria-hidden="true"><use href="./assets/files.svg#${exampleArt[i]}"/></svg>
+      <svg class="file-art" viewBox="0 0 80 60" aria-hidden="true"><use href="${sprite}#${exampleArt[i]}"/></svg>
       <span class="file-copy"><span class="file-ref mono">Q-${pad(i + 1)} <i></i> ${esc(e.tag)}</span>
       <strong>${esc(e.q)}？</strong><span class="short-tag">${esc(e.tag)}</span></span>
       <span class="file-arrow" aria-hidden="true">↗</span></button>`).join('');
@@ -77,7 +78,15 @@
 
   // ---------- 数据访问 ----------
   async function getJSON(url) {
-    const r = await fetch(url, { headers: { Accept: 'application/json' } });
+    const ctrl = new AbortController();
+    const r = await W.Net.fetch(url, { headers: { Accept: 'application/json' }, signal: ctrl.signal }, {
+      async onRetry(response) {
+        // The backend explicitly directs this search to an offline snapshot.
+        if (response.status !== 503 || !url.startsWith('./api/search?')) return;
+        const body = await response.json().catch(() => null);
+        if (body?.degrade === 'snapshot') ctrl.abort(Object.assign(new Error(body.error), { status: 503 }));
+      },
+    });
     let d = null;
     try { d = await r.json(); } catch (e) { /* 非 JSON */ }
     if (!r.ok) { const err = new Error((d && d.error) || 'HTTP ' + r.status); err.status = r.status; err.data = d; throw err; }
@@ -173,7 +182,6 @@
     $$('.example').forEach((b) => b.classList.toggle('on', b.dataset.q === q));
     KS.set('sniff', '嗅嗅……先在知乎里找找<b>走过这条路的人</b>。');
     sys('SEARCHING · 2 QUERIES', 'busy');
-    startEmbed();
 
     let data;
     try {
@@ -196,10 +204,9 @@
     scoreAll(); render();
     await verifyTop(token);
     if (token !== st.run) return;
-    await applySemantic(token);
-    if (token !== st.run) return;
     st.phase = 'done'; scoreAll(); render(); renderPick();
     sys(st.source === 'snapshot' ? 'SNAPSHOT · OFFLINE' : 'DONE · ' + st.items.length + ' FILES', 'ok');
+    if (W.Embed?.ready()) refreshSemantic();
   }
 
   async function verifyTop(token) {
@@ -227,45 +234,87 @@
   }
 
   // ---------- 端侧语义（bge-small-zh）：后台加载，加载失败/超时 → 字面模式 ----------
-  let embedP = null;
-  function startEmbed() {
-    if (embedP) return embedP;
-    if (EMBED_OFF || !W.Embed || !has(W.Embed, 'load')) { st.embed = 'off'; return (embedP = Promise.resolve(false)); }
-    st.embed = 'loading'; modelBar(0);
-    const timeout = sleep(CFG.embedTimeout).then(() => false);
-    embedP = Promise.race([W.Embed.load((p) => modelBar(p)).then(Boolean).catch(() => false), timeout]).then((ok) => {
-      st.embed = ok ? 'ready' : 'failed'; modelBar(ok ? 100 : -1); return ok;
-    });
-    return embedP;
+  const modelDialog = $('#modelDialog');
+  const labels = { off: '已关闭端侧模型', idle: '模型尚未加载', loading: '模型加载中', ready: '语义模式已启用', error: '端侧模型未就绪' };
+  const reasons = {
+    off: '当前页面已关闭语义模式，可以继续使用字面搜索。',
+    idle: '点击重新加载，可在本机启用语义印证。',
+    loading: '正在下载并校验模型，完成后会自动更新搜索结果。现在即可使用字面搜索。',
+    ready: '模型在本机比较断言与来源，回答文本留在浏览器中。',
+    error: '当前使用字面搜索。请检查网络后重新加载。',
+  };
+  let previousState, cacheCheck = 0, modelBusy = false, autoModel = true;
+  async function showCache() {
+    const seq = ++cacheCheck;
+    const size = await W.Embed.cachedBytes();
+    if (seq === cacheCheck && modelDialog.open) {
+      $('#modelCache').textContent = '已缓存模型数据 · ' + (size ? (size / 1048576).toFixed(1) + ' MiB' : '0 B');
+    }
   }
-  function modelBar(p) {
+  function modelBar() {
+    const engine = W.Embed;
+    if (!engine) return;
+    const state = engine.state, changed = state !== previousState;
+    previousState = st.embed = state;
+    const p = engine.progress;
+    const pct = state === 'ready' ? 100 : Math.min(99, Math.round(p.loaded / (p.total || 1) * 100));
     const box = $('#model');
-    if (st.embed === 'off') { box.hidden = true; return; }
     box.hidden = false;
-    if (p === -1) { box.className = 'model fail'; $('#modelTxt').textContent = '端侧模型未就绪 · 已回退字面模式'; $('#modelBar').style.width = '100%'; return; }
-    let v = typeof p === 'number' ? p : p && (p.progress != null ? p.progress : p.pct != null ? p.pct : p.loaded && p.total ? p.loaded / p.total : 0);
-    v = v <= 1 && !(typeof p === 'number' && p > 1) ? v * 100 : v;
-    v = Math.max(0, Math.min(100, Math.round(v || 0)));
-    box.className = 'model' + (v >= 100 ? ' ok' : '');
-    $('#modelTxt').textContent = v >= 100 ? '端侧模型就绪 · bge-small-zh · 数据不出本机' : `端侧模型 ${v}%`;
-    $('#modelBar').style.width = v + '%';
+    box.className = 'model' + (state === 'ready' ? ' ok' : state === 'error' ? ' fail' : '');
+    $('#modelTxt').textContent = state === 'loading' ? '端侧模型 ' + pct + '% · 字面搜索可用' : labels[state];
+    $('#modelBar').style.width = pct + '%';
+    if (modelDialog.open) {
+      $('#modelStatus').textContent = labels[state] + (state === 'loading' ? ' · ' + pct + '%' : '');
+      $('#modelReason').textContent = engine.lastError?.message || reasons[state];
+      $('#modelReload').disabled = modelBusy || state === 'loading' || state === 'off';
+      $('#modelReset').disabled = modelBusy;
+      if (changed) showCache();
+    }
+    if (changed && state === 'idle' && st.items.length) {
+      for (const rec of Object.values(st.ev)) {
+        if (rec.lexical) { rec.evidence = rec.lexical; delete rec.lexical; }
+        rec.mode = 'lexical';
+      }
+      scoreAll(); render();
+      if (st.phase === 'done') renderPick();
+    } else if (changed && st.items.length) renderToolbar();
+    if (changed && state === 'ready') refreshSemantic();
+  }
+  $('#model').addEventListener('click', () => { modelDialog.showModal(); modelBar(); showCache(); });
+  $('#modelClose').addEventListener('click', () => modelDialog.close());
+  modelDialog.addEventListener('close', () => $('#model').focus());
+  $('#modelReload').addEventListener('click', () => { W.Embed.reload(); });
+  $('#modelReset').addEventListener('click', async () => {
+    autoModel = false; modelBusy = true; modelBar();
+    try { await W.Embed.reset(); }
+    finally { modelBusy = false; modelBar(); showCache(); $('#modelReload:enabled')?.focus(); }
+  });
+  W.addEventListener('embedchange', modelBar);
+  W.addEventListener('embedcachechange', () => { if (modelDialog.open) showCache(); });
+  let semanticRun = null;
+  async function refreshSemantic() {
+    const token = st.run;
+    if (st.phase !== 'done' || semanticRun === token || !W.Embed?.ready()) return;
+    semanticRun = token;
+    try {
+      await applySemantic(token);
+      if (token === st.run && W.Embed.ready()) { scoreAll(); render(); renderPick(); }
+    } finally { if (semanticRun === token) semanticRun = null; }
   }
   async function applySemantic(token) {
-    const ok = await startEmbed();
-    if (!ok || token !== st.run || !has(W.Embed, 'vec')) return;
-    sys('SEMANTIC · ON-DEVICE', 'busy');
     for (const it of st.items) {
       const rec = st.ev[it.id];
       if (!rec || rec.state !== 'done' || !rec.evidence || rec.mode === 'semantic') continue;
       try {
-        const ev = rec.evidence;
+        const lexical = rec.evidence;
+        const ev = { ...lexical, claims: lexical.claims.map(c => ({ ...c, sources: (c.sources || []).map(s => ({ ...s })) })) };
         const pairs = [];
         ev.claims.forEach((c) => (c.sources || []).forEach((s) => pairs.push([c, s])));
         if (!pairs.length) { rec.mode = 'semantic'; continue; }
         const claimTxt = (c) => (it.claims.find((x) => x.id === c.claimId) || {}).text || '';
         const texts = [...new Set(pairs.flatMap(([c, s]) => [claimTxt(c), (s.window || s.snippet || '').slice(0, CFG.windowMax)]))];
         const vecs = await W.Embed.vec(texts);
-        if (token !== st.run) return;
+        if (token !== st.run || !W.Embed.ready()) return;
         const V = new Map(texts.map((t, i) => [t, vecs[i]]));
         const sem = new Map();
         pairs.forEach(([c, s]) => {
@@ -273,6 +322,7 @@
           sem.set(`${s.url}${c.claimId}`, cs);
           s.sem = cs;
         });
+        rec.lexical = lexical;
         rec.evidence = recompute(it, ev, sem);
         rec.mode = 'semantic';
         score(it); updateCard(it);
@@ -694,10 +744,34 @@ H    = ${h.wSolid}·证据扎实 + ${h.wLogic}·逻辑缜密 + ${h.wAgree}·认�
   }
 
   // ---------- 启动 ----------
+  for (const img of document.images) {
+    let retries = 0;
+    function retry() {
+      if (retries >= 8) return;
+      const src = img.src;
+      setTimeout(() => {
+        if (img.src !== src || img.naturalWidth) return;
+        const next = new URL(src);
+        next.searchParams.set('r', ++retries);
+        img.src = next.href;
+      }, Math.min(6000, 400 * 2 ** retries + Math.random() * 250));
+    }
+    img.addEventListener('error', retry);
+    if (img.complete && !img.naturalWidth && img.src) retry();
+  }
   if (W.Votes) W.Votes.cid();
   sys(MOCK ? 'SYSTEM · MOCK' : 'SYSTEM · READY');
   const q0 = PARAMS.get('q');
   const tab0 = PARAMS.get('tab');
   if (tab0) showTab(tab0);
   if (q0) { $('#q').value = q0; run(q0); }
+  modelBar();
+  // The dynamic bundle can execute on either side of window.load.
+  function backgroundModel() {
+    const start = () => { if (autoModel && W.Embed?.state === 'idle') W.Embed.load(); };
+    if (W.requestIdleCallback) W.requestIdleCallback(start, { timeout: 1500 });
+    else setTimeout(start, 0);
+  }
+  if (document.readyState === 'complete') backgroundModel();
+  else W.addEventListener('load', backgroundModel, { once: true });
 })();

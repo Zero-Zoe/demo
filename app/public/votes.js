@@ -57,9 +57,9 @@
   async function submit(v, { sync = true } = {}) {
     const vote = sanitize(v);
     const db = all(); db[vote.url] = vote; store.set(KEY, db);
-    if (!sync || typeof fetch !== 'function') return { ok: true, local: true, agg: agg(vote.url) };
+    if (!sync || !root.Net) return { ok: true, local: true, agg: agg(vote.url) };
     try {
-      const r = await fetch('./api/votes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...vote, cid: cid() }) });
+      const r = await root.Net.fetch('./api/votes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...vote, cid: cid() }) });
       const d = await r.json().catch(() => ({}));
       if (r.ok && d && d.agg) remote[vote.url] = d.agg;
       return { ok: true, synced: r.ok, agg: agg(vote.url) };
@@ -69,9 +69,9 @@
   }
 
   async function pull(urls) {
-    if (!urls || !urls.length || typeof fetch !== 'function') return;
+    if (!urls || !urls.length || !root.Net) return;
     try {
-      const r = await fetch('./api/votes?urls=' + encodeURIComponent(urls.join(',')));
+      const r = await root.Net.fetch('./api/votes?urls=' + encodeURIComponent(urls.join(',')));
       if (!r.ok) return;
       const d = await r.json();
       const m = (d && (d.agg || d.votes || d)) || {};

@@ -6,14 +6,19 @@ set -euo pipefail
 APP="$(cd "$(dirname "$0")/.." && pwd)"; OUT="$APP/../dist"
 mkdir -p "$OUT" && rm -rf "$OUT/pages" "$OUT/kanshan-aiworks.zip" && mkdir -p "$OUT/pages"   # 只清理本脚本产物，保留 dist/release 等
 cd "$APP"
-python3 - "$APP" "$OUT/kanshan-aiworks.zip" <<'PY'
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+mkdir -p "$STAGE/public"
+tar -C public --exclude=.zhihu-secret --exclude=.zhihu-oauth-key --exclude='.env*' --exclude=./mock -cf - . | tar -C "$STAGE/public" -xf -
+node scripts/bundle.js "$STAGE/public"
+python3 - "$APP" "$OUT/kanshan-aiworks.zip" "$STAGE" <<'PY'
 # AiWorks 源码部署包：按 zhihu-ai-works-deploy-helper 1.2.2 协议（CloudBase 源码远端构建，root 模式 Node HTTP 后端）
 # 单一顶层目录 kanshan/；附 _tmp/backend.deploy.json、根 cloudbaserc.json、根 scf_bootstrap（0755）。
 import json, os, sys, time, zipfile
-app, out = sys.argv[1], sys.argv[2]
+app, out, stage = sys.argv[1:]
 ROOT = 'kanshan/'
-inc = ['package.json', 'package-lock.json', 'server.js', 'README.md', 'lib', 'shared', 'scripts', 'public']
-skip = lambda r: r.startswith('public/mock/') or r.endswith('.DS_Store') or r == '.zhihu-secret' or r.startswith('data/')
+inc = ['package.json', 'package-lock.json', 'server.js', 'auth.json', 'README.md', 'lib', 'shared', 'scripts', 'public']
+skip = lambda r: r.startswith('public/mock/') or r.endswith('.DS_Store') or any(part in ('.zhihu-secret', '.zhihu-oauth-key') or part.startswith('.env') for part in r.split('/')) or r.startswith('data/')
 backend = {
   "SchemaVersion": "1.1.0", "Runtime": "node", "NodeVersion": "20", "InstallDependencies": True, "Routes": [], "Env": [],
   "CustomSteps": [
@@ -36,17 +41,24 @@ def put(z, name, data, mode=0o644):
     zi.external_attr = (0o100000 | mode) << 16; z.writestr(zi, data)
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
     for top in inc:
-        p = os.path.join(app, top)
+        base = stage if top == 'public' else app
+        p = os.path.join(base, top)
         files = [p] if os.path.isfile(p) else [os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs]
         for f in sorted(files):
-            r = os.path.relpath(f, app)
-            if not skip(r): z.write(f, ROOT + r)
+            r = os.path.relpath(f, base)
+            if skip(r): continue
+            if r == 'package-lock.json':
+                with open(f) as lock_file, open(os.path.join(app, 'package.json')) as pkg_file:
+                    lock, version = json.load(lock_file), json.load(pkg_file)['version']
+                lock['version'] = lock['packages']['']['version'] = version
+                put(z, r, json.dumps(lock, ensure_ascii=False, indent=2) + '\n')
+            else: z.write(f, ROOT + r)
     put(z, '_tmp/backend.deploy.json', json.dumps(backend, ensure_ascii=False, indent=2) + '\n')
     put(z, '_tmp/settle.agent.json', json.dumps(settle, ensure_ascii=False, indent=2) + '\n')
     put(z, 'cloudbaserc.json', json.dumps(cloudbaserc, indent=2) + '\n')
     put(z, 'scf_bootstrap', bootstrap, 0o755)
 os.chmod(out, 0o666)
 PY
-cp -r public/. "$OUT/pages/" && rm -rf "$OUT/pages/mock" && cp -r shared "$OUT/pages/shared" && touch "$OUT/pages/.nojekyll"
+cp -r "$STAGE/public/." "$OUT/pages/" && cp -r shared "$OUT/pages/shared" && touch "$OUT/pages/.nojekyll"
 ls -la "$OUT/kanshan-aiworks.zip" | awk '{printf "aiworks zip: %.1f MiB\n", $5/1048576}'
 du -sh "$OUT/pages" | awk '{print "pages: " $1}'

@@ -1,6 +1,6 @@
 {
   "name": "kanshan-sniff",
-  "version": "0.1.0",
+  "version": "0.1.7",
   "description": "看山闻闻 · 亲历雷达 —— 知乎黑客松 S3 参赛作品",
   "main": "server.js",
   "scripts": { "start": "node server.js", "test": "for f in test/*.test.js; do node \"$f\" || exit 1; done" },
