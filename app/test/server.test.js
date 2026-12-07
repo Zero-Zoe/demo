@@ -10,7 +10,7 @@ const { createApp } = require('../server');
 const S = path.join(__dirname, '..', '..', 'research', 'sources', 'samples');
 const load = (f) => JSON.parse(fs.readFileSync(path.join(S, f), 'utf8'));
 const QUERIES = fs.readFileSync(path.join(S, 'queries.txt'), 'utf8').trim().split('\n').map((l) => l.replace(/^\d+\s+/, ''));
-const SECRET = 'sk-test-SECRET-123';
+const SECRET = 'offline-fixture';
 
 // 假上游：按 endpoint + 查询词匹配样例；记录调用时间
 function fakeFetch(log = [], opts = {}) {
@@ -68,7 +68,8 @@ function fakeFetch(log = [], opts = {}) {
   await c5.search('global', QUERIES[1]); // 另一引擎不受影响
 
   // 6. 路由
-  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'votes-'));
+  const dir = fs.mkdtempSync(path.join(__dirname, 'votes-'));
+  process.once('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
   const votes = createVotesStore({ file: path.join(dir, 'votes.json') });
   const lg = [];
   const { server } = createApp({ client: createClient({ secret: SECRET, fetchImpl: fakeFetch(lg) }), votes, extras: { getExtras: async () => ({ papers: [], firstSeen: null }) } });
@@ -103,7 +104,7 @@ function fakeFetch(log = [], opts = {}) {
   assert.strictEqual((await get('/api/votes?urls=https://z/1')).j.aggs['https://z/1'].reasons['证据扎实'], 1);
   assert.strictEqual((await get('/api/votes', { method: 'POST', body: '{bad' })).r.status, 400);
   let last;
-  for (let i = 0; i < 21; i++) last = await get('/api/votes', { method: 'POST', body: JSON.stringify({ url: 'https://z/2', stance: 'disagree', cid: 'spam' }) });
+  for (let i = 0; i < 21; i++) last = await get('/api/votes', { method: 'POST', body: JSON.stringify({ url: 'https://z/2', stance: 'disagree', reason: '反对观点', cid: 'spam' }) });
   assert.strictEqual(last.r.status, 429);
 
   // 静态：MIME、遍历防护

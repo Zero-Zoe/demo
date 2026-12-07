@@ -25,8 +25,8 @@
   const numStr = (n) => (typeof n === 'string' ? n : n ? `${n.v}${n.unit || ''}` : '');
 
   // 展开 claim 锚点为 [{kind, v, w, topic, raw}]
-  function anchorList(claim, topicWords) {
-    const tw = (topicWords || []).filter(Boolean);
+  function anchorList(claim, topicWords, question) {
+    const tw = new Set([...(claim?.topicWords || []), ...(topicWords || [])]);
     const out = [];
     const a = (claim && claim.anchors) || {};
     for (const kind of Object.keys(CONST.anchorW)) {
@@ -35,32 +35,37 @@
         if (!v) continue;
         // 泛化计数（“一个”“两次”“三套”）与模糊时间（“后来”“当时”）不是可核对的锚点
         if (kind === 'num' && raw && /^[一二两三四五六七八九十几\d]$/.test(String(raw.v)) && /^(个|次|套|家|名|件|位|天|年)$/.test(String(raw.unit || ''))) continue;
-        if (kind === 'org' && v.length < 3) continue; // “口岸”“公司”这类裸后缀不是具体机构
+        if (kind === 'org' && /^(口岸|公司|集团|银行|大学|学院|医院|中心|学校)$/.test(v)) continue; // “口岸”“公司”这类裸后缀不是具体机构
         if (kind === 'time' && /^(后来|当时|那时|现在|今年|去年|之前|以前|最近|第一次|毕业)$/.test(v)) continue;
-        const topic = tw.some((t) => t.includes(v) || v.includes(t));
+        const topic = tw.has(v) || Boolean(question && question.includes(v));
         out.push({ kind, v, raw, topic, w: CONST.anchorW[kind] * (topic ? CONST.topicDamp : 1) });
       }
     }
     return out;
   }
   // 数字命中：fact 型要求数值相差 ≤20%；experience 型只要出现同单位数字（经验因人而异，汇总为经验区间）
-  const esc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // 统一解析千分位、区间和单位，避免“45 分”与“45 分钟”混用。
+  const quantity = /(\d+(?:,\d{3})*(?:\.\d+)?)(?:\s*[-–—~到至]\s*(\d+(?:,\d{3})*(?:\.\d+)?))?\s*(万元|人民币|平方米|港币|港元|美元|分钟|小时|个月|公斤|平米|公里|kg|km|万|千|百|元|块|[kKwW]|分|年|周|天|次|斤|平|%|倍|岁|篇|家|个|所|位|份|名|人|条|套|间|米|秒|亿)/g;
+  function valuesOf(t, unit) {
+    const vals = [];
+    for (const m of t.matchAll(quantity)) {
+      if (m[3] !== unit) continue;
+      vals.push(Number(m[1].replace(/,/g, '')));
+      if (m[2]) vals.push(Number(m[2].replace(/,/g, '')));
+    }
+    return vals;
+  }
   function hitNum(a, t, type) {
     if (!a.raw || a.raw.v == null || !a.raw.unit) return t.includes(a.v);
-    const re = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${esc(a.raw.unit)}`, 'g');
-    const target = parseFloat(a.raw.v);
-    for (const m of t.matchAll(re)) {
-      const v = parseFloat(m[1]);
-      if (type !== 'fact') return true;
-      if (Math.abs(v - target) <= 0.2 * Math.max(v, target)) return true;
-    }
-    return false;
+    const target = Number(a.raw.v);
+    if (!Number.isFinite(target)) return t.includes(a.v);
+    return valuesOf(t, a.raw.unit).some((v) => type !== 'fact' || Math.abs(v - target) <= 0.2 * Math.max(v, target));
   }
   const hit = (a, t, type) => (a.kind === 'num' ? hitNum(a, t, type) : t.includes(a.v));
 
   // 在来源中找最佳锚点窗口（命中句 ±1）
   function support(claim, source, opts) {
-    const anchors = anchorList(claim, opts && opts.topicWords);
+    const anchors = anchorList(claim, opts?.topicWords, opts?.question);
     const total = anchors.reduce((s, a) => s + a.w, 0);
     const none = { score: 0, label: 'unrelated', matched: [], window: '' };
     if (!anchors.length || !total) return none;
@@ -70,13 +75,12 @@
       const win = sents.slice(Math.max(0, i - 1), i + 2).join('');
       const m = anchors.filter((a) => hit(a, win, claim.type));
       const w = m.reduce((s, a) => s + a.w, 0);
-      if (!best || w > best.w) best = { m, w, win };
+      const valid = m.some((a) => (a.kind === 'org' || a.kind === 'place') && !a.topic)
+        && m.some((a) => a.kind === 'event' || a.kind === 'time' || a.kind === 'num');
+      if (!best || (valid && !best.valid) || (valid === best.valid && w > best.w)) best = { m, w, win, valid };
     }
     if (!best || !best.m.length) return none;
-    // 前提：≥1 个非主题 org/place，且 ≥1 个 event/time/num
-    const okA = best.m.some((a) => (a.kind === 'org' || a.kind === 'place') && !a.topic);
-    const okB = best.m.some((a) => a.kind === 'event' || a.kind === 'time' || a.kind === 'num');
-    if (!okA || !okB) return { ...none, matched: best.m.map((a) => ({ kind: a.kind, v: a.v })), window: best.win };
+    if (!best.valid) return { ...none, matched: best.m.map((a) => ({ kind: a.kind, v: a.v })), window: best.win };
     const score = +Math.min(1, best.w / total).toFixed(3);
     return { score, label: score >= CONST.supportThreshold ? 'support' : 'unrelated', matched: best.m.map((a) => ({ kind: a.kind, v: a.v })), window: best.win };
   }
@@ -104,24 +108,23 @@
     const a = claim.anchors || {};
     const sents = splitSentences(textOf(source));
     const orgs = (a.org || []).map(String), events = (a.event || []).map(String);
-    if (!orgs.length) return no;
+    if (!orgs.length || !events.length) return no;
     for (let i = 0; i < sents.length; i++) {
       const win = sents.slice(Math.max(0, i - 1), i + 2).join('');
       if (!orgs.some((o) => win.includes(o))) continue;
-      if (events.length && !events.some((e) => win.includes(e))) continue;
+      if (!events.some((e) => win.includes(e))) continue;
       for (const n of a.num || []) {
         if (!n || typeof n !== 'object' || !n.unit) continue;
         const cv = parseFloat(String(n.v).replace(/,/g, ''));
-        if (!cv) continue;
-        const re = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${n.unit}`, 'g');
-        const vals = [...win.matchAll(re)].map((m) => parseFloat(m[1]));
+        if (!Number.isFinite(cv)) continue;
+        const vals = valuesOf(win, n.unit);
         if (vals.length && vals.every((v) => Math.abs(v - cv) / Math.max(v, cv) > CONST.conflictRatio))
-          return { conflict: true, score: CONST.conflictScore, detail: `${orgs[0]}：断言 ${cv}${n.unit}，来源 ${vals.join('/')}${n.unit}` };
+          return { conflict: true, score: CONST.conflictScore, window: win, detail: `${orgs[0]}：断言 ${cv}${n.unit}，来源 ${vals.join('/')}${n.unit}` };
       }
       const cy = (a.time || []).map((t) => (String(t).match(/(?:19|20)\d{2}/) || [])[0]).filter(Boolean);
-      const sy = [...win.matchAll(/(?:19|20)\d{2}/g)].map((m) => m[0]);
+      const sy = [...win.matchAll(/(?<!\d)(?:19|20)\d{2}(?=\s*年)/g)].map((m) => m[0]);
       if (cy.length && sy.length && !sy.some((y) => cy.includes(y)))
-        return { conflict: true, score: CONST.conflictScore, detail: `${orgs[0]}：断言 ${cy[0]} 年，来源 ${sy[0]} 年` };
+        return { conflict: true, score: CONST.conflictScore, window: win, detail: `${orgs[0]}：断言 ${cy[0]} 年，来源 ${sy[0]} 年` };
     }
     return no;
   }
@@ -133,15 +136,15 @@
     if (!units.length || !supports || !supports.length) return null;
     const ev = (a.event && a.event[0]) || '';
     for (const unit of units) {
-      const re = new RegExp(`(\\d+(?:\\.\\d+)?)(?:\\s*[-–—~到至]\\s*(\\d+(?:\\.\\d+)?))?\\s*${unit}`, 'g');
-      const vals = []; let n = 0;
-      for (const s of supports) {
-        const found = [...String(s.window || s.text || s.snippet || '').matchAll(re)];
+      const vals = [], clusters = new Set();
+      for (const [i, s] of supports.entries()) {
+        const found = valuesOf(String(s.window || s.text || s.snippet || ''), unit);
         if (!found.length) continue;
-        n++;
-        for (const m of found) { vals.push(parseFloat(m[1])); if (m[2]) vals.push(parseFloat(m[2])); }
+        clusters.add(s.clusterId ?? i);
+        for (const v of found) vals.push(v);
       }
       if (!vals.length) continue;
+      const n = clusters.size;
       const min = Math.min(...vals), max = Math.max(...vals);
       const rng = min === max ? `${min}` : `${min}–${max}`;
       return { n, unit, min, max, text: `${n} 位独立过来人：${ev}${rng}${unit}` };
@@ -149,7 +152,7 @@
     return null;
   }
 
-  const noisyOr = (us) => 1 - us.reduce((p, u) => p * (1 - CONST.noisyOr * u), 1);
+  const noisyOr = (us) => 1 - us.reduce((p, u) => p * (1 - CONST.noisyOr * (Number.isFinite(u) ? clamp(u, 0, 1) : 0)), 1);
 
   // 汇总一条回答的印证结果
   function corroborate(answer, claims, candidates, opts) {
@@ -163,29 +166,32 @@
     const qCache = new Map();
     const q = (s) => { if (!qCache.has(s)) qCache.set(s, quality(s, opts.analyze)); return qCache.get(s); };
     const clusters = new Set();
-    let anyLex = false;
 
     const out = (claims || []).map((c) => {
       const byCluster = new Map(), lexByCluster = new Map(), conByCluster = new Map();
       const srcs = [], supports = [];
       for (const s of kept) {
-        const sp = support(c, s, { topicWords });
+        const sp = support(c, s, { topicWords, question: opts.question });
         let sup = sp.score;
         const sv = sem && sem.get ? sem.get(`${s.url}${c.id}`) : undefined;
-        if (sp.score >= CONST.semGate && typeof sv === 'number') {
+        if (sp.score >= CONST.semGate && Number.isFinite(sv)) {
           const semN = clamp((sv - CONST.semMid) / CONST.semSpan, 0, 1);
           sup = Math.max(sp.score, 0.5 * sp.score + 0.5 * semN);
         }
         const cf = conflict(c, s);
         const k = s.clusterId != null ? s.clusterId : s.url;
         const qs = q(s);
-        if (cf.conflict) conByCluster.set(k, Math.max(conByCluster.get(k) || 0, cf.score * qs));
+        if (cf.conflict) {
+          conByCluster.set(k, Math.max(conByCluster.get(k) || 0, cf.score * qs));
+          srcs.push({ ...s, support: 0, quality: qs, clusterId: k, window: cf.window, matched: sp.matched, conflict: cf.detail });
+          continue;
+        }
         if (sup >= CONST.supportThreshold) {
           byCluster.set(k, Math.max(byCluster.get(k) || 0, sup * qs));
           if (sp.score >= CONST.supportThreshold) lexByCluster.set(k, Math.max(lexByCluster.get(k) || 0, sp.score * qs));
-          clusters.add(k); anyLex = true;
-          srcs.push({ ...s, support: +sup.toFixed(3), sem: typeof sv === 'number' ? sv : undefined, quality: qs, clusterId: k, window: sp.window, matched: sp.matched });
-          supports.push({ window: sp.window });
+          clusters.add(k);
+          srcs.push({ ...s, support: +sup.toFixed(3), sem: Number.isFinite(sv) ? sv : undefined, quality: qs, clusterId: k, window: sp.window, matched: sp.matched });
+          supports.push({ window: sp.window, clusterId: k });
         }
       }
       const S = noisyOr([...byCluster.values()]);

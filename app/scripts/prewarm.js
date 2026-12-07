@@ -24,11 +24,10 @@ const EXAMPLES = [
 let Score = null;
 try { Score = require('../shared/score.js'); } catch (_) { /* 退化为服务端顺序 */ }
 
-async function getJSON(url) {
-  const r = await fetch(url);
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`${r.status} ${body.error || ''} ${url}`);
-  return body;
+async function getJSON(url, fetchImpl) {
+  const r = await fetchImpl(url, { signal: AbortSignal.timeout(60000) });
+  if (!r.ok) throw new Error('请求失败');
+  return r.json();
 }
 
 function topIds(items, n) {
@@ -36,27 +35,33 @@ function topIds(items, n) {
   return [...items].sort((a, b) => key(b) - key(a)).slice(0, n).map((it) => it.id);
 }
 
-(async () => {
-  fs.mkdirSync(OUT, { recursive: true });
+async function prewarm({ base = BASE, out = OUT, fetchImpl = fetch, examples = EXAMPLES } = {}) {
+  fs.mkdirSync(out, { recursive: true });
   const index = [];
-  for (const ex of EXAMPLES) {
+  for (const ex of examples) {
     const q = encodeURIComponent(ex.query);
     try {
-      const s = await getJSON(`${BASE}/api/search?q=${q}`);
+      const s = await getJSON(`${base}/api/search?q=${q}`, fetchImpl);
+      if (!Array.isArray(s?.items)) throw new Error('搜索结果格式无效');
       const evidence = {}, extras = {};
-      for (const id of topIds(s.items || [], TOP)) {
-        const v = await getJSON(`${BASE}/api/verify?q=${q}&id=${encodeURIComponent(id)}`);
+      for (const id of topIds(s.items, TOP)) {
+        const v = await getJSON(`${base}/api/verify?q=${q}&id=${encodeURIComponent(id)}`, fetchImpl);
         evidence[id] = v.evidence || v;
-        try { extras[id] = await getJSON(`${BASE}/api/extras?q=${q}&id=${encodeURIComponent(id)}`); } catch (_) { /* 可选 */ }
+        try { extras[id] = await getJSON(`${base}/api/extras?q=${q}&id=${encodeURIComponent(id)}`, fetchImpl); } catch (_) { /* 可选 */ }
       }
       const snap = { query: ex.query, items: s.items, evidence, extras, generatedAt: new Date().toISOString() };
-      fs.writeFileSync(path.join(OUT, `${ex.slug}.json`), JSON.stringify(snap));
-      index.push({ slug: ex.slug, query: ex.query, label: ex.label });
+      const dest = path.join(out, `${ex.slug}.json`);
+      fs.writeFileSync(dest + '.' + process.pid + '.tmp', JSON.stringify(snap));
+      fs.renameSync(dest + '.' + process.pid + '.tmp', dest);
       console.log(`✓ ${ex.label}: ${s.items.length} 条，印证 ${Object.keys(evidence).length} 条`);
-    } catch (e) {
-      console.error(`✗ ${ex.label}: ${e.message}`);
+    } catch {
+      console.error(`✗ ${ex.label}：预热失败`);
     }
+    if (fs.existsSync(path.join(out, `${ex.slug}.json`))) index.push({ slug: ex.slug, query: ex.query, label: ex.label });
   }
-  fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index, null, 2));
-  console.log(`写入 ${index.length} 份快照 → ${OUT}`);
-})();
+  fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(index, null, 2));
+  console.log(`写入 ${index.length} 份快照`);
+}
+
+if (require.main === module) prewarm().catch(() => { console.error('预热未完成'); process.exitCode = 1; });
+module.exports = { prewarm };

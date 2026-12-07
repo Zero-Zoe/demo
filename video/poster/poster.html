@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>看山闻闻 · 真实度搜索 — 宣传图</title>
+<style>
+  :root { --bg:#f4f5f3; --ink:#121212; --ink2:#424c58; --mute:#7a8794; --line:#cfd5d9; --blue:#1772f6; --gold:#d9a35b; --gold3:#805719; --rust:#994331; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body { position: relative; background: var(--bg); color: var(--ink); font-family: "WenQuanYi Zen Hei", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .mono { font-family: "DejaVu Sans Mono", ui-monospace, monospace; letter-spacing: .14em; }
+
+  /* 背景：细网格 + 斜纹 + 大号底字 */
+  .grid { position: absolute; inset: 0; background-image:
+      linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 48px 48px; opacity: .35; mask-image: linear-gradient(90deg, transparent 0, #000 45%, #000 100%); }
+  .ghost { position: absolute; right: -40px; bottom: -150px; font-size: 460px; font-weight: 900; color: #eceef0; line-height: 1; letter-spacing: -.04em; user-select: none; }
+  .stripe { position: absolute; left: 0; top: 0; width: 100%; height: 14px;
+    background: repeating-linear-gradient(-45deg, var(--ink) 0 10px, transparent 10px 20px); opacity: .9; }
+  .stripe.b { top: auto; bottom: 0; height: 8px; background: repeating-linear-gradient(-45deg, var(--gold) 0 10px, transparent 10px 20px); }
+
+  /* 左侧文案 */
+  .left { position: absolute; left: 112px; top: 72px; width: 980px; }
+  .kicker { display: flex; align-items: center; gap: 18px; font-size: 22px; color: var(--ink2); }
+  .kicker b { background: var(--blue); color: #fff; padding: 6px 14px; font-weight: 700; letter-spacing: .06em; }
+  .code { margin-top: 36px; font-size: 18px; color: var(--mute); }
+  h1 { margin-top: 8px; font-size: 150px; line-height: 1; font-weight: 900; letter-spacing: .02em; }
+  h1 span { color: var(--blue); }
+  h2 { margin-top: 14px; font-size: 54px; font-weight: 700; display: flex; align-items: center; gap: 24px; }
+  h2::before { content: ""; width: 72px; height: 8px; background: var(--gold); }
+  .slogan { margin-top: 26px; font-size: 30px; line-height: 1.55; color: var(--ink2); }
+  .slogan em { font-style: normal; color: var(--ink); border-bottom: 4px solid var(--gold); }
+
+  /* 示意结果卡 */
+  .card { margin-top: 22px; width: 860px; background: #fff; border: 1px solid var(--line); position: relative; padding: 20px 30px 20px; box-shadow: 0 18px 40px rgba(18,18,18,.06); }
+  .card::before, .card::after { content: ""; position: absolute; width: 22px; height: 22px; border: 3px solid var(--ink); }
+  .card::before { left: -8px; top: -8px; border-right: 0; border-bottom: 0; }
+  .card::after { right: -8px; bottom: -8px; border-left: 0; border-top: 0; }
+  .q { display: flex; align-items: center; gap: 14px; font-size: 26px; color: var(--ink2); }
+  .q i { font-style: normal; width: 30px; height: 30px; border: 3px solid var(--blue); border-radius: 50%; position: relative; }
+  .q i::after { content: ""; position: absolute; width: 12px; height: 3px; background: var(--blue); right: -10px; bottom: -4px; transform: rotate(45deg); }
+  .row { margin-top: 14px; display: flex; align-items: center; gap: 16px; font-size: 24px; }
+  .badge { background: var(--gold3); color: #fff; padding: 4px 12px; font-size: 20px; font-weight: 700; }
+  .tag { border: 2px solid var(--blue); color: var(--blue); padding: 2px 10px; font-size: 20px; }
+  .tag.r { border-color: var(--rust); color: var(--rust); }
+  .bars { margin-top: 14px; display: grid; grid-template-columns: 120px 1fr; gap: 6px 16px; align-items: center; font-size: 18px; color: var(--mute); }
+  .bar { height: 10px; background: #eceff1; position: relative; }
+  .bar > span { position: absolute; inset: 0 auto 0 0; background: var(--ink); }
+  .bar.g > span { background: var(--gold); }
+  .bar.b > span { background: var(--blue); }
+
+  /* 右侧观测窗 */
+  .win { position: absolute; right: 150px; top: 120px; width: 620px; height: 620px; }
+  .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--ink); }
+  .ring.i { inset: 46px; border: 1px dashed var(--mute); }
+  .ring.o { inset: -26px; border: 1px solid var(--line); }
+  .tick { position: absolute; left: 50%; top: 50%; width: 680px; height: 2px; margin-left: -340px; background: linear-gradient(90deg, var(--ink) 0 40px, transparent 40px calc(100% - 40px), var(--ink) calc(100% - 40px)); }
+  .tick.v { transform: rotate(90deg); }
+  .arc { position: absolute; inset: -26px; border-radius: 50%; border: 8px solid transparent; border-top-color: var(--gold); border-right-color: var(--gold); transform: rotate(-20deg); }
+  .halo { position: absolute; inset: 70px; border-radius: 50%; background: radial-gradient(circle, #fff 0 55%, rgba(255,255,255,0) 72%); }
+  #cv { position: absolute; left: 30px; top: 20px; width: 560px; height: 560px; }
+  .label { position: absolute; font-size: 17px; color: var(--ink2); display: flex; align-items: center; gap: 10px; white-space: nowrap; background: var(--bg); padding: 4px 10px; border: 1px solid var(--line); }
+  .label::before { content: ""; width: 10px; height: 10px; background: var(--ink); }
+  .label.g::before { background: var(--gold); }
+  .label.b::before { background: var(--blue); }
+  .l1 { left: -190px; top: 150px; } .l2 { right: -110px; top: 0px; } .l3 { right: -120px; bottom: 150px; } .l4 { left: -150px; bottom: 30px; }
+  .state { position: absolute; left: 50%; bottom: -66px; transform: translateX(-50%); display: flex; gap: 0; font-size: 20px; }
+  .state span { padding: 8px 22px; border: 2px solid var(--ink); margin-left: -2px; background: #fff; }
+  .state span.on { background: var(--ink); color: #fff; }
+
+  /* 底部五标准 */
+  .std { position: absolute; left: 112px; right: 112px; bottom: 44px; display: grid; grid-template-columns: repeat(5, 1fr) 2.3fr; border-top: 3px solid var(--ink); }
+  .std div { padding: 18px 20px 0 0; }
+  .std .n { font-size: 16px; color: var(--mute); }
+  .std .t { font-size: 34px; font-weight: 700; margin-top: 4px; }
+  .std .d { font-size: 17px; color: var(--ink2); margin-top: 6px; }
+  .std .f { border-left: 3px solid var(--gold); padding-left: 24px; }
+  .std .f .t { white-space: nowrap; font-size: 23px; font-family: "DejaVu Sans Mono", monospace; letter-spacing: 0; }
+</style>
+</head>
+<body>
+<div class="grid"></div>
+<div class="ghost mono">VERITAS</div>
+<div class="stripe"></div><div class="stripe b"></div>
+
+<section class="left">
+  <div class="kicker"><b>知乎黑客松 S3</b><span>湾区共创季 · AI × 知识与探索</span></div>
+  <div class="code mono">KANSHAN-WENWEN / VERITAS SEARCH / V2</div>
+  <h1>看山<span>闻闻</span></h1>
+  <h2>真实度搜索</h2>
+  <p class="slogan">先问是不是：这件事有没有真实的人经历过，<br>有没有<em>互不相识的人</em>能印证？<br>把真实的新知，还给这个 AI 泛滥的时代。</p>
+
+  <div class="card">
+    <div class="q"><i></i>深圳湾口岸早高峰过关要多久？</div>
+    <div class="row"><span class="badge">真知识</span><span class="tag">3 个独立来源印证</span><span class="tag r">同源账号矩阵已合并</span></div>
+    <div class="bars">
+      <span>亲历证据 E</span><div class="bar"><span style="width:72%"></span></div>
+      <span>独立印证</span><div class="bar g"><span style="width:86%"></span></div>
+      <span>端侧语义</span><div class="bar b"><span style="width:34%"></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="win">
+  <div class="ring o"></div><div class="arc"></div><div class="ring"></div><div class="ring i"></div>
+  <div class="tick"></div><div class="tick v"></div><div class="halo"></div>
+  <canvas id="cv" width="600" height="600"></canvas>
+  <div class="label l1 mono">SNIFF · 站内 + 全网</div>
+  <div class="label g l2 mono">CORROBORATE · 独立来源</div>
+  <div class="label b l3 mono">ON-DEVICE · bge-small-zh</div>
+  <div class="label l4 mono">DETERMINISTIC · 模型 ≤ 20</div>
+  <div class="state"><span>嗅探</span><span class="on">核对</span><span>推荐</span></div>
+</section>
+
+<section class="std">
+  <div><div class="n mono">01</div><div class="t">具体</div><div class="d">时间 地点 数字 经过</div></div>
+  <div><div class="n mono">02</div><div class="t">可核对</div><div class="d">断言必须是原文子串</div></div>
+  <div><div class="n mono">03</div><div class="t">被印证</div><div class="d">互不相识者讲同一细节</div></div>
+  <div><div class="n mono">04</div><div class="t">不冲突</div><div class="d">与可靠来源不矛盾</div></div>
+  <div><div class="n mono">05</div><div class="t">非搬运</div><div class="d">转载通稿矩阵算一个</div></div>
+  <div class="f"><div class="n mono">SCORE</div><div class="t">T = E + 15·Corr − 12·Contra − 10·Copy + L</div><div class="d">每一分都能点开溯源 · 未印证 ≠ 假</div></div>
+</section>
+
+<script src="../../app/public/kanshan3d.js"></script>
+<script>
+  window.ready = false;
+  const api = Kanshan3D.mount(document.getElementById('cv'), { state: new URLSearchParams(location.search).get('state') || 'idle' });
+  setTimeout(() => { window.ready = true; }, 1600);
+</script>
+</body>
+</html>

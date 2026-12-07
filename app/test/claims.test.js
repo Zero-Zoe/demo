@@ -52,3 +52,20 @@ assert(cov >= 0.8, 'coverage < 80%');
   assert.deepStrictEqual(Claims.extractClaims('', {}), []);
 }
 console.log('claims.test.js OK');
+
+// UTF-16 偏移可直接交给浏览器 slice；长句后半段、换行与重复原文均保留。
+{
+  const tail = '我去年在深圳租房付了2万元，通勤需要45分钟。';
+  const text = '序'.repeat(119) + '🙂' + tail + '\r\n  ' + tail;
+  const claims = Claims.extractClaims(text);
+  assert.strictEqual(claims.length, 2);
+  for (const c of claims) {
+    assert.strictEqual(text.slice(c.start, c.end), c.text);
+    assert(!/[\uD800-\uDBFF]$|^[\uDC00-\uDFFF]/u.test(c.text));
+    assert.deepStrictEqual(c.anchors.num, [{ v: '2', unit: '万元' }, { v: '45', unit: '分钟' }]);
+    for (const a of Claims.scanAnchors(c.text)) assert.strictEqual(text.slice(c.start + a.start, c.start + a.end), a.text);
+  }
+  assert(claims[0].end < claims[1].start);
+  const sent = '我在深圳租房花了800元。';
+  assert(Claims.extractClaims(sent, { pool: ['深圳租房', '深圳租房'] })[0].checkability < Claims.extractClaims(sent)[0].checkability);
+}

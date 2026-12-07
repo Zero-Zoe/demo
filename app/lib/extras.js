@@ -12,14 +12,21 @@ async function getJson(fetchImpl, url) {
 async function papers(query, fetchImpl) {
   if (!query) return [];
   const d = await getJson(fetchImpl, `https://api.openalex.org/works?${new URLSearchParams({ search: query, 'per-page': '2' })}`);
-  return (d?.results || []).slice(0, 2).map((w) => ({ title: w.display_name || w.title || '', year: w.publication_year || null, doi: w.doi || '' })).filter((p) => p.title);
+  if (!Array.isArray(d?.results)) return [];
+  return d.results.filter((w) => typeof (w?.display_name || w?.title) === 'string').slice(0, 2).map((w) => ({ title: w.display_name || w.title || '', year: w.publication_year || null, doi: w.doi || '' })).filter((p) => p.title);
 }
 
 async function firstSeen(url, fetchImpl) {
   if (!url) return null;
   const d = await getJson(fetchImpl, `https://archive.org/wayback/available?${new URLSearchParams({ url, timestamp: '19960101' })}`);
   const c = d?.archived_snapshots?.closest;
-  return c?.available && c.url ? { url: c.url, ts: c.timestamp || '' } : null;
+  if (!c?.available) return null;
+  try {
+    const link = new URL(c.url);
+    if (['http:', 'https:'].includes(link.protocol) && !link.username && !link.password)
+      return { url: link.href, ts: String(c.timestamp || '') };
+  } catch { /* 快照地址无效 */ }
+  return null;
 }
 
 async function getExtras({ query, url, fetchImpl = globalThis.fetch } = {}) {

@@ -68,3 +68,66 @@ const r = C.experienceRange(exp, [{ window: '排队 30 分钟' }, { window: '排
 assert.strictEqual(r.text, '3 位独立过来人：排队30–60分钟');
 assert.strictEqual(C.experienceRange(exp, []), null);
 console.log('corroborate ok', { S: ev.claims[0].S, corr: ev.corr, n: ev.independentCount, qGood, qAd });
+
+// 一簇只贡献最大值；经验区间显示独立簇数。
+{
+  const pass = (a, cs) => ({ kept: cs, excluded: [] });
+  const source = (id, clusterId, minutes, authority) => ({ url: id, clusterId, engine: 'global', authority, text: `罗湖口岸排队${minutes}分钟` });
+  const srcs = [source('a', 0, 20, 1), source('b', 0, 45, 4), source('c', 1, 60, 2)];
+  const out = C.corroborate({}, [exp], srcs, { filterIndependent: pass });
+  assert.strictEqual(out.corr, 0.744); // 1 − (1−0.6×1)×(1−0.6×0.6)
+  assert.strictEqual(out.independentCount, 2);
+  assert.deepStrictEqual(out.claims[0].range, { n: 2, min: 20, max: 60, unit: '分钟', text: '2 位独立过来人：排队20–60分钟' });
+  assert.strictEqual(C.noisyOr([]), 0);
+  assert.strictEqual(C.noisyOr([NaN, -1, 2]), 0.6);
+}
+
+// 语义补强不能跨越 0.35 门槛；主题城市与该市某个具体机构独立判定。
+{
+  const anchors = { org: ['深圳银行', '其他银行'], place: [], event: ['开户'], num: [{ v: '30', unit: '元' }], time: [] };
+  const c = { id: 'c1', type: 'experience', anchors };
+  const s = mk('a', '甲', '深圳银行开户。', { authority: 4 });
+  const sem = new Map([['ac1', 1]]);
+  const check = (cl, sem) => C.corroborate({}, [cl], [s], { sem, topicWords: ['深圳'] });
+  assert.strictEqual(check(c).independentCount, 0);
+  assert.strictEqual(check(c, sem).independentCount, 1);
+  assert.strictEqual(check(c, sem).corrLexical, 0);
+  const weak = { ...c, anchors: { ...anchors, org: [...anchors.org, '第三银行', '第四银行'] } };
+  assert.strictEqual(check(weak, sem).independentCount, 0);
+  assert.strictEqual(check(c, new Map([['ac1', NaN]])).corr, check(c).corr);
+  assert.strictEqual(C.support(c, s, { question: '深圳银行开户' }).score, 0);
+  const baseline = C.support(c, s).score;
+  assert(C.support(c, s, { topicWords: ['开户'] }).score < baseline);
+  const split = { ...c, anchors: { ...anchors, org: ['深圳银行'], num: [], time: ['去年冬季', '前年冬季', '当年冬季'] } };
+  assert(C.support(split, { text: '去年冬季前年冬季当年冬季。间隔。间隔。间隔。深圳银行开户。' }).score > 0);
+}
+
+// 机构和事件都匹配时才判 fact 冲突；冲突原文可追溯且不贡献支持分。
+{
+  const fact = { type: 'fact', id: 'c1', anchors: { org: ['汇丰'], event: ['开户'], num: [{ v: '1200', unit: '元' }], time: ['2024年'] } };
+  const src = (text) => mk('f', '甲', '汇丰开户' + text, { authority: 4 });
+  assert(C.support(fact, src('存入1,200元')).score > 0.6);
+  assert.strictEqual(C.conflict(fact, src('存入1,200元')).conflict, false);
+  assert.strictEqual(C.conflict(fact, src('收到2025份报告')).conflict, false);
+  assert(C.conflict(fact, src('始于2025年')).conflict);
+  assert.strictEqual(C.conflict({ ...fact, anchors: { ...fact.anchors, event: [] } }, src('存入9,000元')).conflict, false);
+  assert(C.conflict({ ...fact, anchors: { ...fact.anchors, num: [{ v: '0', unit: '元' }] } }, src('实付50元')).conflict);
+  const cv = C.corroborate({}, [fact], [src('2024年存入9,000元')]);
+  assert.strictEqual(cv.claims[0].status, 'conflict');
+  assert.strictEqual(cv.claims[0].sources[0].support, 0);
+  assert(cv.claims[0].sources[0].window.includes('9,000元'));
+  assert.strictEqual(cv.corr, 0);
+  assert.strictEqual(cv.independentCount, 0);
+  assert.strictEqual(C.experienceRange({ anchors: { num: [{ unit: '分' }] } }, [{ window: '排队30分钟' }]), null);
+}
+
+// 服务器抽取的主题词随断言传输，浏览器只给 claim 和 sem 时也使用同一门控。
+{
+  const { extractClaims } = require('../shared/claims');
+  const c = extractClaims('我去年在深圳租房，押金交了2400元。', { question: '深港租房' })[0];
+  const roundTrip = JSON.parse(JSON.stringify(c));
+  assert(roundTrip.topicWords.includes('深圳'));
+  const source = mk('s', '甲', '深圳租房，押金交了2400元。');
+  assert.equal(C.support(roundTrip, source).score, 0);
+  assert.equal(C.corroborate({}, [roundTrip], [source], { sem: new Map([['sc1', 1]]) }).independentCount, 0);
+}

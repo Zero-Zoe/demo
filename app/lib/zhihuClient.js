@@ -32,9 +32,9 @@ function toItem(raw, engine, rank) {
     id: engine[0] + ':' + (cid || crypto.createHash('md5').update(url).digest('hex').slice(0, 12)),
     engine, url, host: hostOf(url),
     title: String(raw.Title || '').replace(/\s*-\s*知乎$/, ''),
-    author: raw.AuthorName || '匿名用户',
-    contentType: raw.ContentType || '',
-    text: raw.ContentText || '',
+    author: String(raw.AuthorName || '匿名用户'),
+    contentType: String(raw.ContentType || ''),
+    text: typeof raw.ContentText === 'string' ? raw.ContentText : '',
     votes: Number(raw.VoteUpCount) || 0,
     editTime: Number(raw.EditTime) || 0,
     authority: Number(raw.AuthorityLevel) || 0,
@@ -42,10 +42,11 @@ function toItem(raw, engine, rank) {
   };
 }
 
-function createClient({ secret = loadSecret(), fetchImpl = globalThis.fetch, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), limits = {} } = {}) {
+function createClient({ secret = loadSecret(), fetchImpl = globalThis.fetch, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), limits = {}, timeoutMs = CONST.TIMEOUT_MS } = {}) {
   const limit = { ...CONST.DAILY_LIMIT, ...limits };
   const cache = new Map(); // key -> {t, items}（Map 插入序即 LRU 序）
   const used = { day: '', zhihu: 0, global: 0 };
+  const pending = new Map();
   let chain = Promise.resolve();
   let lastCall = 0;
 
@@ -54,17 +55,24 @@ function createClient({ secret = loadSecret(), fetchImpl = globalThis.fetch, now
   const budget = () => { roll(); return { day: used.day, zhihu: { used: used.zhihu, limit: limit.zhihu }, global: { used: used.global, limit: limit.global } }; };
 
   async function rawCall(engine, query, count) {
+    roll();
+    if (used[engine] >= limit[engine]) throw new BudgetError(engine);
+    used[engine]++;
     const url = `${API}/${ENDPOINT[engine]}?${new URLSearchParams({ Query: query, Count: String(count) })}`;
     const r = await fetchImpl(url, {
       headers: { Authorization: `Bearer ${secret}`, 'X-Request-Timestamp': String(Math.floor(now() / 1000)), 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(CONST.TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: 'error',
     });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok || (data.Code !== undefined && data.Code !== 0)) {
-      const err = new Error(data.Message || `HTTP ${r.status}`); // 不含凭证
-      err.status = r.status; err.code = data.Code;
+    const data = await r.json().catch(() => null);
+    if (!r.ok || (data?.Code !== undefined && data.Code !== 0)) {
+      const quota = /quota|额度/i.test(String(data?.Message || ''));
+      const err = new Error(quota ? 'quota' : 'upstream error');
+      err.status = quota ? 429 : r.status;
+      err.code = Number(data?.Code);
       throw err;
     }
+    if (!Array.isArray(data?.Data?.Items)) throw new Error('invalid upstream response');
     return data;
   }
 
@@ -80,28 +88,37 @@ function createClient({ secret = loadSecret(), fetchImpl = globalThis.fetch, now
   }
 
   async function search(engine, query, { count = 10 } = {}) {
-    if (!ENDPOINT[engine]) throw new Error('unknown engine');
+    if (!Object.hasOwn(ENDPOINT, engine)) throw new Error('unknown engine');
     const key = `${engine}|${count}|${query}`;
     const hit = cache.get(key);
     if (hit && now() - hit.t < CONST.CACHE_TTL) { cache.delete(key); cache.set(key, hit); return { items: hit.items.map((x) => ({ ...x })), cached: true }; }
-    roll();
-    if (used[engine] >= limit[engine]) throw new BudgetError(engine);
-    const data = await enqueue(async () => {
-      used[engine]++;
-      try { return await rawCall(engine, query, count); } catch (e) {
-        if (e.code !== CONST.RATE_CODE) throw e;
-        for (const ms of CONST.BACKOFF_MS.slice(0, 1)) {
-          await sleep(ms);
-          used[engine]++;
-          try { return await rawCall(engine, query, count); } catch (e2) { e = e2; if (e.code !== CONST.RATE_CODE) throw e; }
-        }
-        throw e;
+    if (pending.has(key)) {
+      const items = await pending.get(key);
+      return { items: items.map((x) => ({ ...x })), cached: true };
+    }
+    const job = enqueue(async () => {
+      let data;
+      try { data = await rawCall(engine, query, count); } catch (e) {
+        if (e?.code !== CONST.RATE_CODE) throw e;
+        await sleep(CONST.BACKOFF_MS[0]);
+        data = await rawCall(engine, query, count);
       }
+      const items = data.Data.Items.filter((r) => {
+        if (typeof r?.Url !== 'string') return false;
+        try {
+          const u = new URL(r.Url);
+          return ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password;
+        } catch { return false; }
+      }).slice(0, count).map((r, i) => toItem(r, engine, i));
+      cache.set(key, { t: now(), items });
+      if (cache.size > CONST.CACHE_MAX) cache.delete(cache.keys().next().value);
+      return items;
     });
-    const items = (data?.Data?.Items || []).map((r, i) => toItem(r, engine, i));
-    cache.set(key, { t: now(), items });
-    if (cache.size > CONST.CACHE_MAX) cache.delete(cache.keys().next().value);
-    return { items: items.map((x) => ({ ...x })), cached: false };
+    pending.set(key, job);
+    try {
+      const items = await job;
+      return { items: items.map((x) => ({ ...x })), cached: false };
+    } finally { pending.delete(key); }
   }
 
   return { search, budget, hasCredential: () => Boolean(secret) };

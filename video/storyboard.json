@@ -1,79 +1,145 @@
 {
+  "query": "深圳湾口岸过关要多久",
   "selectors": {
-    "search": "#q",
-    "example": ".example",
-    "card": ".card",
-    "why": ".why",
-    "drawer": ".drawer",
-    "vote": ".vote",
-    "aboutTab": "[data-tab=\"about\"]"
+    "example": ".example:first-of-type[data-q='深圳湾口岸过关要多久']",
+    "evidence": ".card:has(.b-corroborated) .ev-open",
+    "why": ".card:has(.b-corroborated) .why",
+    "vote": ".card:has(.b-corroborated) button.vote-open"
   },
-  "query": "深港跨境通勤是什么体验",
   "shots": [
     {
-      "id": "pain",
-      "narration": "先问是不是，是知乎的老传统。但现在搜一个经验型问题，满屏都是模板和营销，真人的亲身经历反而被淹没了。",
-      "minSec": 8,
-      "actions": [{ "type": "goto", "path": "" }, { "type": "wait", "ms": 1500 }]
-    },
-    {
-      "id": "five",
-      "narration": "是不是 AI 写的，已经不是好问题。真正的问题是，这件事有没有真实的人经历过，有没有别人能印证。看山闻闻用五条标准来判断：具体，可核对，被印证，不冲突，非搬运。",
+      "id": "opening-file",
+      "narration": "“先问是不是”早就是知乎的传统。2024年我参加知乎创作者盐沙龙广州站，主持人热场的时候，大家呼声最高的问题就是这个。",
       "minSec": 12,
-      "actions": [{ "type": "hover", "sel": "search" }, { "type": "wait", "ms": 1000 }]
-    },
-    {
-      "id": "ask",
-      "narration": "我们来问一个例子：深港跨境通勤，是什么体验？",
-      "minSec": 6,
       "actions": [
-        { "type": "click", "sel": "search" },
-        { "type": "type", "sel": "search", "text": "深港跨境通勤是什么体验", "delay": 90 },
-        { "type": "wait", "ms": 500 },
-        { "type": "eval", "script": "document.querySelector('#q')?.form?.requestSubmit?.() || document.querySelector('#q')?.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))" }
+        { "type": "goto", "file": "cards/archive.html#opening" },
+        { "type": "waitFor", "sel": "#opening" }
       ]
     },
     {
-      "id": "rank",
-      "narration": "看山把知乎站内和全网都翻了一遍。首屏不再按热度，而是按真实度排序，每张卡片都有亲历分和证据徽章。",
-      "minSec": 9,
-      "actions": [{ "type": "wait", "ms": 3000 }, { "type": "hover", "sel": "card", "nth": 0 }]
-    },
-    {
-      "id": "top3",
-      "narration": "前三名会逐张点亮。点开证据档案，能看到有几位互不相识的作者讲了同一件事，以及被排除的通稿，三篇合并成一篇，不会重复计分。",
-      "minSec": 12,
+      "id": "the-question",
+      "narration": "AI参与内容生成的现实，已然侵入了我们的生活。当然，在过去，我们还有许多搜索引擎垃圾广告和人类幻觉，并不能说两者谁好谁坏。",
+      "minSec": 13,
       "actions": [
-        { "type": "click", "sel": "card", "nth": 0 },
-        { "type": "wait", "ms": 2500 },
-        { "type": "click", "sel": "card", "nth": 1 },
-        { "type": "wait", "ms": 2500 },
-        { "type": "click", "sel": "card", "nth": 2 }
+        { "type": "goto" },
+        { "type": "waitFor", "sel": "#ks3d" },
+        { "type": "hover", "sel": "#q" }
       ]
     },
     {
-      "id": "why",
-      "narration": "为什么是这个分数？点开明细，每一分都有出处。总分由公开公式算出，浏览器里的小模型只判断两段话是不是在说同一件事，大模型的影响，最多不超过百分之二十。",
-      "minSec": 12,
-      "actions": [{ "type": "click", "sel": "why", "nth": 0 }, { "type": "wait", "ms": 2000 }, { "type": "scroll", "y": 300 }]
+      "id": "border-crossing",
+      "narration": "今天我们这个项目，就希望邀请大家探索“是不是”的边界。问这个低多边形的刘看山一句：深圳湾口岸过关要多久？",
+      "minSec": 11,
+      "actions": [
+        { "type": "waitFor", "sel": "#form" },
+        { "type": "hover", "sel": "example" },
+        { "type": "wait", "ms": 6400 },
+        { "type": "click", "sel": "example" },
+        { "type": "waitFor", "sel": ".card[data-id]", "timeout": 30000 }
+      ]
     },
     {
-      "id": "vote",
-      "narration": "我们也把评价真实的权利，还给每一位知乎用户：有理由的赞同，有理由的反对，都会成为真人的一份证据。",
-      "minSec": 9,
-      "actions": [{ "type": "hover", "sel": "vote", "nth": 0 }, { "type": "click", "sel": "vote", "nth": 0 }, { "type": "wait", "ms": 1500 }]
+      "id": "firsthand",
+      "narration": "知乎早就有“亲自答”的标识。如今我们想更进一步，把每个知乎用户的亲身经历，都纳入“亲自回答”的指标，提供“按真实度排序”的搜索结果。",
+      "minSec": 13,
+      "actions": [
+        { "type": "waitFor", "sel": "#pick:not([hidden])", "timeout": 60000 },
+        { "type": "scroll", "sel": "#pick" },
+        { "type": "click", "sel": ".seg [data-sort='orig']" },
+        { "type": "wait", "ms": 2300 },
+        { "type": "click", "sel": ".seg [data-sort='algo']" },
+        { "type": "click", "sel": "#pickGo" }
+      ]
     },
     {
-      "id": "about",
-      "narration": "原理页里，五条标准、计分公式、模型上限，全部公开，可以复核。",
-      "minSec": 8,
-      "actions": [{ "type": "click", "sel": "aboutTab" }, { "type": "wait", "ms": 1500 }, { "type": "scroll", "y": 500 }]
+      "id": "evidence-file",
+      "narration": "几点到口岸，几点过完关？看山去知乎站内和全网找旁证。点开证据档案，哪句话印证哪个细节，可以顺着链接读回原文。",
+      "minSec": 11,
+      "actions": [
+        { "type": "click", "sel": "evidence" },
+        { "type": "waitFor", "sel": ".drawer[aria-hidden='false'] .ev-sum" },
+        { "type": "wait", "ms": 2800 },
+        { "type": "scroll", "sel": ".drawer .ev:has(.src) blockquote" }
+      ]
     },
     {
-      "id": "outro",
-      "narration": "措辞可以改写，但三个互不相识的人，在不同地方讲出同一个细节，是改写不出来的。看山闻闻，把真实的新知，还给 AI 时代。",
+      "id": "independence",
+      "narration": "同一位作者写了两篇，一份通稿被转载了十遍，都只算一个来源。同一家机构换个账号，也添不了一位证人。",
       "minSec": 10,
-      "actions": [{ "type": "scroll", "y": 0 }, { "type": "wait", "ms": 1000 }]
+      "actions": [
+        { "type": "scroll", "sel": ".drawer .src-f" },
+        { "type": "hover", "sel": ".drawer .src-f a" }
+      ]
+    },
+    {
+      "id": "score-ledger",
+      "narration": "为什么是这个分数？亲历加了几分，搬运扣了几分，点开就有分数和打分原因。最后的总分，由确定性的公式算出。",
+      "minSec": 11,
+      "actions": [
+        { "type": "click", "sel": "#drawerClose" },
+        { "type": "click", "sel": "why" },
+        { "type": "scroll", "sel": ".card.why-open .why-panel" }
+      ]
+    },
+    {
+      "id": "reasoned-vote",
+      "narration": "还有“有理由点赞”和“有理由反对”。你觉得这段证据扎实，他觉得那句逻辑有误，各自划出原话来，也各自说一句理由。",
+      "minSec": 12,
+      "actions": [
+        { "type": "click", "sel": "why" },
+        { "type": "click", "sel": "vote" },
+        { "type": "click", "sel": ".card.vote-open .more" },
+        { "type": "selectText", "sel": ".card.vote-open .text mark.claim.corroborated" },
+        { "type": "waitFor", "sel": ".card.vote-open .vquote.has" },
+        { "type": "click", "sel": ".card.vote-open input[value='solid'] + span" },
+        { "type": "scroll", "sel": ".card.vote-open .vote" },
+        { "type": "wait", "ms": 3100 },
+        { "type": "type", "sel": ".card.vote-open .vcomment", "text": "这句话可以顺着来源核对。", "delay": 110 },
+        { "type": "wait", "ms": 1800 },
+        { "type": "click", "sel": ".card.vote-open .vsubmit" },
+        { "type": "waitFor", "sel": "#privacy[open]" }
+      ]
+    },
+    {
+      "id": "human-score",
+      "narration": "算法分和真人分，分开展示，分开排序。凑不齐三个人，就老老实实写上“待更多评价”。",
+      "minSec": 9,
+      "actions": [
+        { "type": "click", "sel": "#pvCancel" },
+        { "type": "click", "sel": ".seg [data-sort='human']" },
+        { "type": "waitFor", "sel": ".seg [data-sort='human'].on" },
+        { "type": "scroll", "sel": ".card.vote-open .vfoot" }
+      ]
+    },
+    {
+      "id": "local-model",
+      "narration": "两段话是不是在说同一件事？浏览器里的 bge-small-zh 帮着比对语义，比对用的文字不出本机。模型对总分的贡献，合计不超过二十分。",
+      "minSec": 12,
+      "actions": [
+        { "type": "click", "sel": "[data-tab='about']" },
+        { "type": "scroll", "sel": "#about .roles" }
+      ]
+    },
+    {
+      "id": "the-author",
+      "narration": "今年的新知青年大会上，周源说过这么一段话：“AI每分钟都在创造奇观，但AI时代仍然需要新知。而新知来自真实的人。每一个真实的人，都拥有不可替代的价值。十五年前，知乎因为每个人的‘问题’而诞生。”",
+      "minSec": 16,
+      "actions": [
+        { "type": "click", "sel": "[data-tab='self']" },
+        { "type": "click", "sel": "#tryBad" },
+        { "type": "wait", "ms": 5500 },
+        { "type": "click", "sel": "#tryGood" },
+        { "type": "waitFor", "sel": "#selfOut .radar" }
+      ]
+    },
+    {
+      "id": "closing-file",
+      "narration": "十五年后，还是想听过来人说。我们的项目，正是希望把“真实”的新知，还给这个AI泛滥的时代。",
+      "minSec": 8,
+      "actions": [
+        { "type": "goto", "file": "cards/archive.html#closing" },
+        { "type": "waitFor", "sel": "#closing" }
+      ]
     }
   ]
 }

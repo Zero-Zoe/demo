@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 /* 一键生成演示视频：TTS -> Playwright 录屏 -> SRT -> ffmpeg 合成。
- * 用法：node make-video.js [--url URL] [--voice V] [--bgm FILE] [--no-subs] [--dry-run] [--out DIR] */
+ * 用法：node make-video.js [--url URL] [--voice V] [--bgm FILE] [--no-subs] [--dry-run] [--no-tts] [--snapshot] [--out DIR] */
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { pipeline } = require('stream/promises');
+const { pathToFileURL, fileURLToPath } = require('url');
 
 const W = 1920, H = 1080, FPS = 30;
 const DEFAULTS = { url: 'http://localhost:3000/?demo=1', voice: 'zh-CN-XiaoxiaoNeural', out: path.join(__dirname, 'out') };
 const GAP_SEC = 0.6;      // 旁白结束后的停顿
-const ACTION_TIMEOUT = 2500; // 找元素的最长等待（找不到就跳过）
+const ACTION_TIMEOUT = 8000;
+const STORYBOARD = path.join(__dirname, 'storyboard.json');
 
 function parseArgs(argv) {
   const a = { ...DEFAULTS, subs: true, dry: false, bgm: null };
@@ -21,6 +24,8 @@ function parseArgs(argv) {
     else if (k === '--out') a.out = path.resolve(argv[++i]);
     else if (k === '--no-subs') a.subs = false;
     else if (k === '--dry-run') a.dry = true;
+    else if (k === '--no-tts') a.noTts = true;
+    else if (k === '--snapshot') a.snapshot = true;
     else if (k === '-h' || k === '--help') { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 3).join('\n')); process.exit(0); }
     else console.warn(`[警告] 未知参数 ${k}`);
   }
@@ -41,97 +46,129 @@ function probeDuration(file) {
   return m ? (+m[1]) * 3600 + (+m[2]) * 60 + parseFloat(m[3]) : null;
 }
 
-// ① 合成旁白；已存在且文案未变则复用缓存
+// ① 只有音色、原文、可解码时长都匹配的片段才可复用。
 async function synthAll(shots, args, audioDir) {
   fs.mkdirSync(audioDir, { recursive: true });
-  let tts = null, ttsFailed = false;
-  for (const s of shots) {
-    const file = path.join(audioDir, `${s.id}.mp3`);
-    const meta = file + '.json';
-    const key = JSON.stringify([args.voice, s.narration]);
-    const cached = fs.existsSync(file) && fs.existsSync(meta) && fs.readFileSync(meta, 'utf8') === key;
-    if (!cached && !ttsFailed) {
-      try {
-        if (!tts) {
-          const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
-          tts = new MsEdgeTTS();
-          await tts.setMetadata(args.voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-        }
-        const tmp = path.join(audioDir, `_tmp_${s.id}`);
-        fs.mkdirSync(tmp, { recursive: true });
-        const r = await tts.toFile(tmp, s.narration);
-        fs.copyFileSync(r.audioFilePath || path.join(tmp, 'audio.mp3'), file);
-        fs.rmSync(tmp, { recursive: true, force: true });
-        fs.writeFileSync(meta, key);
-        console.log(`[TTS] ${s.id} ok`);
-      } catch (e) {
-        ttsFailed = true;
-        warn(`TTS 失败（${e.message || e.code || e}）。需要联网访问微软 Edge TTS 服务。`);
-        if (!args.dry) throw new Error('TTS 不可用，无法合成完整视频；可用 --dry-run 仅验证分镜与字幕');
+  let tts, unavailable = false;
+  try {
+    for (const s of shots) {
+      const file = path.join(audioDir, s.id + '.mp3');
+      const meta = file + '.json';
+      const key = JSON.stringify([args.voice, s.narration]);
+      const matches = fs.existsSync(file) && fs.existsSync(meta) && fs.readFileSync(meta, 'utf8') === key;
+      let duration = matches ? probeDuration(file) : null;
+      if (!duration && !unavailable && !args.noTts) {
+        const temp = file + '.part';
+        try {
+          if (!tts) {
+            const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
+            tts = new MsEdgeTTS();
+            let timer;
+            try {
+              await Promise.race([
+                tts.setMetadata(args.voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3),
+                new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('连接超时')), 8000); }),
+              ]);
+            } finally { clearTimeout(timer); }
+          }
+          await pipeline(tts.toStream(s.narration), fs.createWriteStream(temp), { signal: AbortSignal.timeout(45000) });
+          duration = probeDuration(temp);
+          if (!duration) throw new Error('音频无有效时长');
+          fs.renameSync(temp, file);
+          fs.writeFileSync(meta, key);
+          console.log(`[TTS] ${s.id} ${duration.toFixed(1)}s`);
+        } catch {
+          unavailable = true;
+          if (!args.dry) throw new Error(`镜头 ${s.id} 没有可用旁白。请检查 Edge TTS 连接，或按 README 提供本地配音。`);
+          warn('Edge TTS 未生成有效音频，缺少配音的镜头将按字数估时。');
+        } finally { fs.rmSync(temp, { force: true }); }
       }
+      s.audio = duration ? file : null;
+      s.narrSec = duration || s.narration.length * 0.2;
+      s.estimated = !duration;
     }
-    const ok = fs.existsSync(file);
-    s.audio = ok ? file : null;
-    const d = ok ? probeDuration(file) : null;
-    s.narrSec = d || s.narration.length * 0.2;       // 无音频时按字数估算
-    s.estimated = !d;
+  } finally {
+    if (tts) tts.close();
   }
 }
 
-// ② 录屏：每镜头先执行动作，再补足到 max(旁白, minSec)
-function resolveSel(sb, s) { return (sb.selectors && sb.selectors[s]) || s; }
+function shotDuration(s) { return Math.max(s.narrSec + GAP_SEC, s.minSec || 0); }
+function destination(action, base) {
+  if (action.file) return new URL(action.file, pathToFileURL(STORYBOARD)).href;
+  return new URL(action.url || action.path || '', base).href;
+}
 
-async function runAction(page, a, sb, base) {
-  const loc = () => page.locator(resolveSel(sb, a.sel)).nth(a.nth || 0);
-  const needEl = async () => {
-    try { await loc().waitFor({ state: 'visible', timeout: ACTION_TIMEOUT }); return true; }
-    catch { warn(`找不到元素 ${a.sel}[${a.nth || 0}]，跳过 ${a.type}`); return false; }
-  };
+// ② 回放和正式录屏走同一条交互路径。缺失任一证据或控件就报告对应镜头。
+async function runAction(page, a, sb, args) {
+  const selector = sb.selectors?.[a.sel] || a.sel;
+  const loc = selector && page.locator(selector).nth(a.nth ?? 0);
   switch (a.type) {
-    case 'goto': await page.goto(a.url || new URL(a.path || '', base).href, { waitUntil: 'load' }); break;
-    case 'click': if (await needEl()) await loc().click({ timeout: ACTION_TIMEOUT }).catch(e => warn('click 失败：' + e.message.split('\n')[0])); break;
-    case 'hover': if (await needEl()) await loc().hover({ timeout: ACTION_TIMEOUT }).catch(() => {}); break;
-    case 'type': if (await needEl()) await loc().pressSequentially(a.text, { delay: a.delay || 80 }); break;
-    case 'wait': await sleep(a.ms || 500); break;
-    case 'scroll':
-      if (a.sel) { if (await needEl()) await loc().scrollIntoViewIfNeeded(); }
-      else await page.evaluate(y => window.scrollTo({ top: y, behavior: 'smooth' }), a.y || 0);
+    case 'goto': {
+      const response = await page.goto(destination(a, args.url), { waitUntil: 'load' });
+      if (response && !response.ok()) throw new Error('页面返回 HTTP ' + response.status());
       break;
-    case 'eval': await page.evaluate(a.script).catch(e => warn('eval 失败：' + e.message.split('\n')[0])); break;
-    default: warn('未知动作类型 ' + a.type);
+    }
+    case 'waitFor': await loc.waitFor({ state: a.state || 'visible', timeout: a.timeout ?? ACTION_TIMEOUT }); break;
+    case 'click': await loc.click(); break;
+    case 'hover': await loc.hover(); break;
+    case 'type': await loc.pressSequentially(a.text, { delay: a.delay ?? 80 }); break;
+    case 'wait': if (!args.noTts) await sleep(a.ms ?? 500); break;
+    case 'scroll':
+      if (loc) {
+        await loc.waitFor({ state: 'visible' });
+        await loc.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      } else await page.evaluate(y => window.scrollTo({ top: y, behavior: 'smooth' }), a.y || 0);
+      break;
+    case 'selectText':
+      await loc.scrollIntoViewIfNeeded();
+      await loc.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      });
+      break;
+    case 'eval': await page.evaluate(a.script); break;
+    default: throw new Error('未知动作 ' + a.type);
   }
 }
 
-async function record(sb, args, recDir) {
-  let chromium;
-  try { ({ chromium } = require('playwright')); } catch { throw new Error('缺少 playwright，请先运行 npm run setup'); }
-  fs.rmSync(recDir, { recursive: true, force: true });
-  let browser;
-  try { browser = await chromium.launch({ args: ['--hide-scrollbars'] }); }
-  catch (e) { throw new Error('无法启动 Chromium，请先运行 npm run setup（npx playwright install chromium）。' + e.message.split('\n')[0]); }
-  const ctx = await browser.newContext({
-    viewport: { width: W, height: H }, deviceScaleFactor: 1,
-    recordVideo: { dir: recDir, size: { width: W, height: H } },
-  });
-  const page = await ctx.newPage();
-  const t0 = Date.now();
-  const now = () => (Date.now() - t0) / 1000;
-  for (const s of sb.shots) {
-    s.start = now();
-    const dur = Math.max(s.narrSec + GAP_SEC, s.minSec || 0);
-    console.log(`[录制] ${s.id} (${dur.toFixed(1)}s)`);
-    for (const a of s.actions || []) {
-      try { await runAction(page, a, sb, args.url); } catch (e) { warn(`${s.id} 动作 ${a.type} 出错：${e.message.split('\n')[0]}`); }
+async function record(sb, args) {
+  const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+  const browser = await chromium.launch({ args: ['--hide-scrollbars', '--enable-unsafe-swiftshader'] });
+  try {
+    const viewport = { width: W, height: H };
+    const recordVideo = args.noTts ? undefined : { dir: path.join(args.out, 'rec'), size: viewport };
+    const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, recordVideo });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(ACTION_TIMEOUT);
+    if (args.snapshot) {
+      // 走产品已有的“检索不可用 → 读取本题预热快照”路径，保留页面的快照标识。
+      await page.route('**/api/search?*', route => route.abort('internetdisconnected'));
     }
-    const left = s.start + dur - now();
-    if (left > 0) await sleep(left * 1000);
-    s.end = now();
-  }
-  const video = page.video();
-  await ctx.close();
-  const file = await video.path();
-  await browser.close();
-  return file;
+    const t0 = performance.now();
+    const now = () => (performance.now() - t0) / 1000;
+    for (const s of sb.shots) {
+      s.start = now();
+      for (const [i, a] of s.actions.entries()) {
+        try { await runAction(page, a, sb, args); }
+        catch (e) {
+          const target = sb.selectors?.[a.sel] || a.sel || a.file || a.url || '';
+          throw new Error(`${s.id} 动作 ${i + 1}（${a.type} ${target}）失败：${e.message.split('\n')[0]}`);
+        }
+      }
+      if (!args.noTts) {
+        const left = s.start + shotDuration(s) - now();
+        if (left > 0) await sleep(left * 1000);
+      }
+      s.end = now();
+      console.log(`[${args.noTts ? '回放' : '录制'}] ${s.id} · ${s.actions.length} 个动作通过`);
+    }
+    const video = page.video();
+    await ctx.close();
+    return video && await video.path();
+  } finally { await browser.close(); }
 }
 
 // ③ SRT
@@ -143,9 +180,14 @@ const ts = t => {
 function buildSrt(shots) {
   const out = []; let n = 1;
   for (const s of shots) {
-    const parts = s.narration.split(/(?<=[，。！？；,.!?;])/).map(x => x.trim()).filter(Boolean);
-    const lines = []; let cur = '';
-    for (const p of parts) { if ((cur + p).length > 22 && cur) { lines.push(cur); cur = p; } else cur += p; }
+    const parts = s.narration.match(/[^，。！？；：,.!?;]+[，。！？；：,.!?;]*[”’」』]*/gu) || [];
+    const lines = [];
+    let cur = '';
+    for (const p of parts) {
+      if (cur && (cur + p).length > 22) { lines.push(cur); cur = ''; }
+      cur += p;
+      if (/[。！？：.!?][”’」』]*$/u.test(p)) { lines.push(cur); cur = ''; }
+    }
     if (cur) lines.push(cur);
     const total = lines.reduce((a, l) => a + l.length, 0);
     let t = s.start;
@@ -196,7 +238,7 @@ function compose(sb, args, recFile, srtName) {
 // 拼接旁白预览（dry-run 也产出，便于试听）
 function concatPreview(sb, args) {
   const have = sb.shots.filter(s => s.audio);
-  if (!have.length) return;
+  if (have.length !== sb.shots.length) return;
   const inputs = [], fl = [];
   have.forEach((s, i) => { inputs.push('-i', s.audio); const d = Math.round(s.start * 1000); fl.push(`[${i}:a]adelay=${d}|${d}[x${i}]`); });
   fl.push(`${have.map((_, i) => `[x${i}]`).join('')}amix=inputs=${have.length}:normalize=0[o]`);
@@ -205,24 +247,37 @@ function concatPreview(sb, args) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const sb = JSON.parse(fs.readFileSync(path.join(__dirname, 'storyboard.json'), 'utf8'));
+  const sb = JSON.parse(fs.readFileSync(STORYBOARD, 'utf8'));
   if (!Array.isArray(sb.shots) || !sb.shots.length) throw new Error('storyboard.json 缺少 shots');
   const ids = new Set();
   for (const s of sb.shots) {
     if (!s.id || !s.narration) throw new Error('镜头缺少 id 或 narration');
     if (ids.has(s.id)) throw new Error('镜头 id 重复：' + s.id);
     ids.add(s.id);
+    if (!s.actions?.length) throw new Error(s.id + ' 缺少动作');
+    for (const a of s.actions) {
+      if (a.type === 'goto') {
+        const dest = new URL(destination(a, args.url));
+        if (dest.protocol === 'file:' && !fs.existsSync(fileURLToPath(dest))) throw new Error('找不到标题卡 ' + dest.href);
+      }
+    }
+  }
+  if (args.noTts && !args.dry) {
+    await record(sb, args);
+    console.log(`无配音回放完成，${sb.shots.length} 个镜头全部通过。`);
+    return;
   }
   fs.mkdirSync(args.out, { recursive: true });
   console.log(`分镜 ${sb.shots.length} 个，音色 ${args.voice}，页面 ${args.url}${args.dry ? '（dry-run）' : ''}`);
   await synthAll(sb.shots, args, path.join(args.out, 'audio'));
 
+  let recFile;
   if (args.dry) {
     // 无录屏：按 max(旁白, minSec) 排时间轴
     let t = 0;
-    for (const s of sb.shots) { s.start = t; t += Math.max(s.narrSec + GAP_SEC, s.minSec || 0); s.end = t; }
+    for (const s of sb.shots) { s.start = t; t += shotDuration(s); s.end = t; }
   } else {
-    var recFile = await record(sb, args, path.join(args.out, 'rec'));
+    recFile = await record(sb, args);
   }
   const srtFile = path.join(args.out, 'kanshan.srt');
   fs.writeFileSync(srtFile, buildSrt(sb.shots));

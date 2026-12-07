@@ -47,3 +47,28 @@ assert.strictEqual(I.normalizeTitle('知乎黑客松收官 - TechWeb'), I.normal
   assert(r.clusters.length < items.length);
 }
 console.log('independence.test.js OK');
+
+{
+  const t = { id: 'z:123', author: '林小舟', engine: 'zhihu', host: 'zhihu.com' };
+  const items = [
+    { id: 'g:123', engine: 'global' },
+    { id: 'a', author: '林小舟', engine: 'global', host: 'other.example' },
+    { id: 'b', author: '乙', engine: 'pool' },
+    { id: 'c', author: '乙', engine: 'zhihu' },
+    { id: 'c', author: '丙', engine: 'zhihu' },
+    { id: 'd', author: '林小明', engine: 'pool' },
+  ];
+  const { excluded, clusters } = I.filterIndependent(t, items);
+  assert.deepStrictEqual(excluded.map((x) => x.reason), ['self', 'same_upstream']);
+  assert.deepStrictEqual(clusters, [[1], [2, 3, 4]]);
+  const tail = '双方逐字相同的一段原文'.repeat(4);
+  const reprint = I.filterIndependent({ text: '甲'.repeat(2700) + tail }, [{ text: '乙'.repeat(2700) + tail }]);
+  assert.strictEqual(reprint.excluded[0].reason, 'reprint');
+}
+
+{
+  const article = { Url: 'https://alpha.example/1', AuthorName: '林小舟' };
+  const other = { Url: 'https://beta.example/2', AuthorName: '林小舟' };
+  assert.equal(I.filterIndependent(article, [other]).kept.length, 1);
+  assert.equal(I.filterIndependent(article, [{ ...other, Url: 'https://alpha.example/2' }]).excluded[0].reason, 'same_author');
+}

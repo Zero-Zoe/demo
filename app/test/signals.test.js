@@ -8,3 +8,7 @@ assert.ok(bad.score <= 15, `bad=${bad.score}`);
 assert.ok(!S.analyze('考研三战值得吗').spans.some((s) => s.id === 'time'), '考研三战 不应被识别为时间');
 assert.ok(S.highlight('<b>我</b>', []).includes('&lt;b&gt;'), 'highlight 必须转义 HTML');
 console.log('ok', { good: good.score, bad: bad.score });
+
+const marked = S.highlight('甲乙', [{ id: 'A&B', kind: '+', start: 0, end: 1 }]);
+assert.strictEqual(marked, '<mark class="sig sig-pos" data-sig="A&amp;B">甲</mark>乙');
+assert.strictEqual(S.highlight('原文', [null, { start: -1, end: 1 }, { start: 1, end: 4 }]), '原文');
