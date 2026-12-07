@@ -1,0 +1,9 @@
+{
+  "name": "kanshan-sniff",
+  "version": "0.1.0",
+  "description": "看山闻闻 · 亲历雷达 —— 知乎黑客松 S3 参赛作品",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "for f in test/*.test.js; do node \"$f\" || exit 1; done" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

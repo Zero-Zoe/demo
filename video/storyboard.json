@@ -1,0 +1,79 @@
+{
+  "selectors": {
+    "search": "#q",
+    "example": ".example",
+    "card": ".card",
+    "why": ".why",
+    "drawer": ".drawer",
+    "vote": ".vote",
+    "aboutTab": "[data-tab=\"about\"]"
+  },
+  "query": "深港跨境通勤是什么体验",
+  "shots": [
+    {
+      "id": "pain",
+      "narration": "先问是不是，是知乎的老传统。但现在搜一个经验型问题，满屏都是模板和营销，真人的亲身经历反而被淹没了。",
+      "minSec": 8,
+      "actions": [{ "type": "goto", "path": "" }, { "type": "wait", "ms": 1500 }]
+    },
+    {
+      "id": "five",
+      "narration": "是不是 AI 写的，已经不是好问题。真正的问题是，这件事有没有真实的人经历过，有没有别人能印证。看山闻闻用五条标准来判断：具体，可核对，被印证，不冲突，非搬运。",
+      "minSec": 12,
+      "actions": [{ "type": "hover", "sel": "search" }, { "type": "wait", "ms": 1000 }]
+    },
+    {
+      "id": "ask",
+      "narration": "我们来问一个例子：深港跨境通勤，是什么体验？",
+      "minSec": 6,
+      "actions": [
+        { "type": "click", "sel": "search" },
+        { "type": "type", "sel": "search", "text": "深港跨境通勤是什么体验", "delay": 90 },
+        { "type": "wait", "ms": 500 },
+        { "type": "eval", "script": "document.querySelector('#q')?.form?.requestSubmit?.() || document.querySelector('#q')?.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))" }
+      ]
+    },
+    {
+      "id": "rank",
+      "narration": "看山把知乎站内和全网都翻了一遍。首屏不再按热度，而是按真实度排序，每张卡片都有亲历分和证据徽章。",
+      "minSec": 9,
+      "actions": [{ "type": "wait", "ms": 3000 }, { "type": "hover", "sel": "card", "nth": 0 }]
+    },
+    {
+      "id": "top3",
+      "narration": "前三名会逐张点亮。点开证据档案，能看到有几位互不相识的作者讲了同一件事，以及被排除的通稿，三篇合并成一篇，不会重复计分。",
+      "minSec": 12,
+      "actions": [
+        { "type": "click", "sel": "card", "nth": 0 },
+        { "type": "wait", "ms": 2500 },
+        { "type": "click", "sel": "card", "nth": 1 },
+        { "type": "wait", "ms": 2500 },
+        { "type": "click", "sel": "card", "nth": 2 }
+      ]
+    },
+    {
+      "id": "why",
+      "narration": "为什么是这个分数？点开明细，每一分都有出处。总分由公开公式算出，浏览器里的小模型只判断两段话是不是在说同一件事，大模型的影响，最多不超过百分之二十。",
+      "minSec": 12,
+      "actions": [{ "type": "click", "sel": "why", "nth": 0 }, { "type": "wait", "ms": 2000 }, { "type": "scroll", "y": 300 }]
+    },
+    {
+      "id": "vote",
+      "narration": "我们也把评价真实的权利，还给每一位知乎用户：有理由的赞同，有理由的反对，都会成为真人的一份证据。",
+      "minSec": 9,
+      "actions": [{ "type": "hover", "sel": "vote", "nth": 0 }, { "type": "click", "sel": "vote", "nth": 0 }, { "type": "wait", "ms": 1500 }]
+    },
+    {
+      "id": "about",
+      "narration": "原理页里，五条标准、计分公式、模型上限，全部公开，可以复核。",
+      "minSec": 8,
+      "actions": [{ "type": "click", "sel": "aboutTab" }, { "type": "wait", "ms": 1500 }, { "type": "scroll", "y": 500 }]
+    },
+    {
+      "id": "outro",
+      "narration": "措辞可以改写，但三个互不相识的人，在不同地方讲出同一个细节，是改写不出来的。看山闻闻，把真实的新知，还给 AI 时代。",
+      "minSec": 10,
+      "actions": [{ "type": "scroll", "y": 0 }, { "type": "wait", "ms": 1000 }]
+    }
+  ]
+}

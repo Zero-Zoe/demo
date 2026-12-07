@@ -1,0 +1,50 @@
+{
+ "id": "1018863006632386168",
+ "evidence": {
+  "answerId": "1018863006632386168",
+  "claims": [
+   {
+    "claimId": "c1",
+    "status": "unverified",
+    "S": 0,
+    "C": 0,
+    "sources": []
+   },
+   {
+    "claimId": "c2",
+    "status": "unverified",
+    "S": 0,
+    "C": 0,
+    "sources": []
+   },
+   {
+    "claimId": "c3",
+    "status": "unverified",
+    "S": 0,
+    "C": 0,
+    "sources": []
+   }
+  ],
+  "independentCount": 0,
+  "excluded": [
+   {
+    "url": "https://zhuanlan.zhihu.com/p/2029887092445168205",
+    "title": "经常深圳香港往返商务出差,才懂真正舒服的出行方式有多重要",
+    "reason": "same_author",
+    "author": "臻为Z君",
+    "host": "zhuanlan.zhihu.com",
+    "engine": "pool"
+   }
+  ],
+  "corr": 0,
+  "corrLexical": 0,
+  "contra": 0,
+  "copy": 0,
+  "calls": 2,
+  "cached": false
+ },
+ "budget": {
+  "zhihu": 3486,
+  "global": 3496
+ }
+}

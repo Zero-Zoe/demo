@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kanshan3D 演示</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 14px/1.5 system-ui, sans-serif;
+    background: radial-gradient(circle at 50% 35%, #eef4ff, #dfe7f3); color: #334; }
+  .stage { width: 320px; height: 380px; }
+  canvas, img { width: 100%; height: 100%; display: block; }
+  .bar { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+  button { border: 0; border-radius: 999px; padding: 6px 14px; background: #fff; color: #1772f6; cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  button.on { background: #1772f6; color: #fff; }
+  #info { text-align: center; color: #889; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="stage" id="stage"><canvas id="cv"></canvas></div>
+  <div class="bar" id="bar"></div>
+  <div id="info"></div>
+</main>
+<script src="../public/kanshan3d.js"></script>
+<script>
+  var q = new URLSearchParams(location.search), init = q.get('state') || 'idle', inst = null;
+  if (Kanshan3D.supported()) {
+    inst = Kanshan3D.mount(document.getElementById('cv'), { state: init });
+    document.getElementById('info').textContent = inst.triangles + ' triangles';
+  } else {
+    document.getElementById('stage').innerHTML = '<img src="/public/kanshan-idle.gif" alt="">';
+  }
+  Kanshan3D.STATES.forEach(function (s) {
+    var b = document.createElement('button');
+    b.textContent = s; b.dataset.state = s; b.className = s === init ? 'on' : '';
+    b.onclick = function () {
+      if (inst) inst.setState(s);
+      document.querySelectorAll('button').forEach(function (x) { x.className = x === b ? 'on' : ''; });
+    };
+    document.getElementById('bar').appendChild(b);
+  });
+  window.k3d = inst;
+</script>
+</body>
+</html>
