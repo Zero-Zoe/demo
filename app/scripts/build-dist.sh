@@ -4,7 +4,7 @@
 #   dist/pages/               GitHub Pages 静态离线版（只读快照 + 端侧模型 + 3D 看山）
 set -euo pipefail
 APP="$(cd "$(dirname "$0")/.." && pwd)"; OUT="$APP/../dist"
-rm -rf "$OUT" && mkdir -p "$OUT/pages"
+mkdir -p "$OUT" && rm -rf "$OUT/pages" "$OUT/kanshan-aiworks.zip" && mkdir -p "$OUT/pages"   # 只清理本脚本产物，保留 dist/release 等
 cd "$APP"
 python3 - "$APP" "$OUT/kanshan-aiworks.zip" <<'PY'
 import os, sys, zipfile

@@ -2,15 +2,74 @@
 
 12 个镜头，约 2 分 27 秒，1920 × 1080。两张档案标题卡之间是产品实录。从第一个示例「深圳湾口岸过关要多久」进入，追一条回答的证据和分数，再看读者怎样给出有理由的评价。
 
-## 三条命令出片
+## 按系统出片
 
-从仓库根目录（本机为 `/work`）运行。第一、三条用同一个终端，第二条在另一个终端保持运行。需要 Node 18 或更高版本、系统中文字体，以及首次安装和 Edge TTS 配音所需的网络连接。
+所有系统都需要 Node 18 或更高版本（https://nodejs.org 下载 LTS），以及能连上微软 Edge TTS 的网络（用于中文配音）。不需要知乎凭证，也不消耗检索额度。全程无需录屏和剪辑，约 10–15 分钟（首次安装占大头）。
+
+### Windows 10 / 11
+
+1. **安装 Node.js**：到 https://nodejs.org 下载 LTS 安装包，一路“下一步”；或在 PowerShell 运行 `winget install OpenJS.NodeJS.LTS`。装完重新打开终端，`node -v` 显示 v18 以上即可。
+2. **获取代码**：`git clone https://github.com/Zero-Zoe/demo.git`；没有 git 就在仓库页点 **Code → Download ZIP**，解压后进入 `demo-main` 文件夹。
+3. **安装录制工具**（PowerShell，在 `demo` / `demo-main` 文件夹里）：
+
+   ```powershell
+   cd video
+   npm config set registry https://registry.npmmirror.com          # 国内网络建议，可选
+   $env:FFMPEG_BINARIES_URL = "https://cdn.npmmirror.com/binaries/ffmpeg-static"   # 国内网络建议，可选
+   npm run setup:edge
+   ```
+
+   `setup:edge` 只装依赖，不下载 Chromium，录制时直接用 Windows 自带的 Microsoft Edge。
+
+4. **启动产品**（另开一个 PowerShell 窗口，保持运行）：
+
+   ```powershell
+   cd <demo 文件夹>
+   node app\server.js
+   ```
+
+   看到监听 3000 端口即可。若弹出 Windows 防火墙提示，选“取消”也不影响本机录制。
+
+5. **出片**（回到第 3 步的窗口，仍在 `video` 里）：
+
+   ```powershell
+   node make-video.js --snapshot --browser msedge
+   ```
+
+   用 `node make-video.js` 直接运行，不要用 `npm run make -- …`：Windows PowerShell 5.1 可能吞掉 `--`，参数就传不进去。没有 Edge 时改用 `npm run setup` 下载 Chromium，再去掉 `--browser msedge`。
+
+成片在 `video\out\kanshan-demo.mp4`，字幕用系统自带的微软雅黑烧录。
+
+### macOS
 
 ```bash
-npm --prefix video run setup
-node app/server.js
-npm --prefix video run make -- --snapshot
+cd demo/video
+npm run setup
+node ../app/server.js &          # 或另开终端运行
+node make-video.js --snapshot
 ```
+
+字幕字体用系统自带的苹方（PingFang SC）。
+
+### Linux
+
+```bash
+cd demo/video
+npm run setup                    # 若缺系统依赖：npx playwright install-deps chromium
+node ../app/server.js &
+node make-video.js --snapshot
+```
+
+需安装中文字体（如 `fonts-noto-cjk`），否则字幕会显示方框，可加 `--no-subs` 只导出无字幕版本并单独交付 SRT。
+
+### 常见问题
+
+| 现象 | 处理 |
+|---|---|
+| `镜头 opening-file 没有可用旁白` | 连不上 Edge TTS。换个网络（手机热点通常可行）后重跑；已生成的配音会缓存复用。 |
+| 下载 Chromium / ffmpeg 很慢或失败 | 按 Windows 第 3 步设置镜像；Chromium 可跳过：用 `npm run setup:edge` 并加 `--browser msedge`（macOS/Linux 装了 Chrome 可用 `--browser chrome`）。 |
+| `ffmpeg 合成失败` | 多为字幕字体问题，加 `--no-subs` 重跑，字幕文件 `out/kanshan.srt` 可单独上传。 |
+| 某镜头等待超时 | 确认第 4 步的服务仍在运行，且浏览器打开 http://localhost:3000/ 能看到页面。 |
 
 成片在 `video/out/kanshan-demo.mp4`，可单独交付的字幕在 `video/out/kanshan.srt`。第三条用产品预热时保存的真实检索结果录制，画面会标出「离线快照」。去掉 `--snapshot` 可录实时检索。示例按钮本身就会发起搜索，整片只按一次。投票演示在首次提交提示中选择取消。
 
@@ -32,6 +91,7 @@ node make-video.js --no-tts --snapshot --url http://localhost:3123/
 
 | 参数 | 用途 |
 |---|---|
+| `--browser 浏览器` | `msedge` 或 `chrome`：用系统已装的浏览器录制，免下载 Chromium。 |
 | `--url 地址` | 产品搜索首页，默认 `http://localhost:3000/?demo=1`。使用不含 `q` 的首页地址，避免页面自行发起额外搜索。 |
 | `--voice 音色` | Edge TTS 音色，默认 `zh-CN-XiaoxiaoNeural`。 |
 | `--bgm 文件` | 循环播放背景音乐，音量衰减 18 dB。 |

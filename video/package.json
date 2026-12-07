@@ -3,9 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "description": "看山闻闻 v2 一键生成演示视频（代码驱动：Playwright 录屏 + Edge TTS + ffmpeg）",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "setup": "npm i && npx playwright install chromium",
+    "setup:edge": "npm i",
     "make": "node make-video.js",
     "dry": "node make-video.js --dry-run"
   },

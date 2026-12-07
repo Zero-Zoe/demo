@@ -1,9 +1,9 @@
 # 看山闻闻 · 真实度搜索
 
-![看山闻闻 · 真实度搜索](docs/poster.png)
+![看山闻闻 · 真实度搜索](app/docs/poster.png)
 
 > 知乎黑客松 S3 · 湾区共创季 ｜ 赛道：AI × 知识与探索
-> 在线预览（离线快照版）：https://zero-zoe.github.io/demo/ ｜ 产品说明计划书：[docs/产品说明计划书.md](docs/产品说明计划书.md)
+> 在线预览（离线快照版）：https://zero-zoe.github.io/demo/ ｜ 产品说明计划书：[docs/产品说明计划书.md](app/docs/产品说明计划书.md)
 
 “先问是不是”早就是知乎的传统。但 2026 年，单纯的 AI 检测已有失偏颇——人人都在用 AI，真人也写“不是……而是……”。真正值得问的是：**这件事有没有真实的人经历过，有没有别人能印证？**
 
@@ -75,6 +75,4 @@ video/        一键生成演示视频（Playwright 录制 + Edge TTS + ffmpeg�
 transformers.js（Apache-2.0）、onnxruntime-web（MIT）、bge-small-zh-v1.5（MIT，BAAI）。刘看山形象与素材版权归知乎，仅用于本次黑客松。页面只展示知乎开放平台返回的摘录并链接原文，内容版权归原作者。
 
 ## 演示视频
-`video/` 目录：`npm run setup` → 启动服务或指定线上地址 → `npm run make`，详见 video/README.md。
-
-在线预览（离线快照版）：https://zero-zoe.github.io/demo/
+一键出片脚本在 [video/](video/)，Windows 10/11、macOS、Linux 的步骤见 [video/README.md](video/README.md)。

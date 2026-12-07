@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* 一键生成演示视频：TTS -> Playwright 录屏 -> SRT -> ffmpeg 合成。
- * 用法：node make-video.js [--url URL] [--voice V] [--bgm FILE] [--no-subs] [--dry-run] [--no-tts] [--snapshot] [--out DIR] */
+ * 用法：node make-video.js [--url URL] [--voice V] [--bgm FILE] [--no-subs] [--dry-run] [--no-tts] [--snapshot] [--browser msedge|chrome] [--out DIR] */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -26,6 +26,7 @@ function parseArgs(argv) {
     else if (k === '--dry-run') a.dry = true;
     else if (k === '--no-tts') a.noTts = true;
     else if (k === '--snapshot') a.snapshot = true;
+    else if (k === '--browser') a.channel = argv[++i]; // msedge / chrome：用系统已装浏览器，免下载 Chromium
     else if (k === '-h' || k === '--help') { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 3).join('\n')); process.exit(0); }
     else console.warn(`[警告] 未知参数 ${k}`);
   }
@@ -136,7 +137,7 @@ async function runAction(page, a, sb, args) {
 
 async function record(sb, args) {
   const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-  const browser = await chromium.launch({ args: ['--hide-scrollbars', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ ...(args.channel ? { channel: args.channel } : {}), args: ['--hide-scrollbars', '--enable-unsafe-swiftshader'] });
   try {
     const viewport = { width: W, height: H };
     const recordVideo = args.noTts ? undefined : { dir: path.join(args.out, 'rec'), size: viewport };
