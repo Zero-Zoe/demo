@@ -13,7 +13,7 @@ html { -webkit-text-size-adjust:100%; scroll-padding-top:76px }
 body { margin:0; min-height:100vh; display:flex; flex-direction:column; color:var(--ink); background:var(--bg); font:15px/1.67 var(--sans) }
 button,input,textarea { font:inherit; color:inherit }
 button { cursor:pointer }
-a { color:var(--link); text-underline-offset:3px }
+a { color:var(--link); text-decoration:none }
 b,strong { font-weight:650 }
 :focus-visible { outline:2px solid var(--blue); outline-offset:2px }
 [hidden] { display:none!important }
@@ -197,8 +197,9 @@ mark.claim.conflict { background:var(--rust2); text-decoration-color:var(--rust)
 .actions a.comments { color:var(--mute) }
 .actions a.agree { border-radius:4px; background:var(--ice); padding:5px 11px; font-weight:650; white-space:nowrap }
 .agree span { font-size:10px; margin-right:2px }
-.actions a:hover,.actions button:hover,.more:hover { text-decoration:underline }
-.card.why-open .why,.card.vote-open .actions .vote-open { text-decoration:underline; text-underline-offset:3px }
+.card .actions a:not(.agree),.card .actions button,.more,.jump { padding-inline:6px; border-radius:3px }
+.card .actions :is(a,button):hover,.more:hover,.jump:hover,
+.card.why-open .why,.card.vote-open .actions .vote-open { background:var(--ice); color:var(--link) }
 .primary,.actions .primary,.ghost,.actions .ghost { padding:6px 13px; font-size:13px }
 .ghost,.actions .ghost { color:var(--link); border:1px solid var(--line); background:white; border-radius:3px }
 .ghost:hover,.actions .ghost:hover { border-color:var(--blue) }
@@ -218,7 +219,6 @@ mark.claim.conflict { background:var(--rust2); text-decoration-color:var(--rust)
 .sgc { font-size: 11px; padding: 0 6px; border: 1px solid var(--line2); background: var(--paper); }
 .sgc.neg { color: var(--rust); }
 .jump { border: 0; background: none; color: var(--link); font-size: 12px; padding: 0; white-space: nowrap; }
-.jump:hover { text-decoration: underline; }
 .model-pts { margin-top: 10px; font-size: 12.5px; }
 .model-pts .mono { color: var(--mute); margin-right: 6px; }
 .model-pts b { font-family: var(--mono); color: var(--gold3); }
@@ -396,6 +396,8 @@ footer .mono { font-size: 9.5px; }
 .link { font-size:11px }
 .src,.src::before { border-color:#c79d69 }
 .src-f a { color:var(--link); font-size:12px }
+.src-f a,.extras a { padding:2px 7px; border:1px solid var(--line); border-radius:3px; background:var(--paper) }
+.src-f a:hover,.extras a:hover { border-color:var(--blue); background:var(--ice) }
 .excl li { opacity:1 }
 .scrim,.privacy::backdrop { background:#18222c55 }
 .privacy { width:min(440px,calc(100% - 28px)); padding:22px; border-color:#aab4bc }
@@ -424,6 +426,7 @@ footer .mono { margin-left:auto; font-size:10px }
   .masthead { gap:34px }
   #search.active { column-gap:28px; grid-template-columns:minmax(0,1fr) 34% }
   #search.searched { grid-template-columns:minmax(0,1fr) minmax(215px,29%); column-gap:15px }
+  .searched .ks-head .mono { display:none }
   .example { padding:13px 18px 13px 10px; gap:8px }
   .file-art { width:48px }
   .file-copy strong { font-size:14px }
@@ -556,3 +559,13 @@ footer .mono { margin-left:auto; font-size:10px }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
 }
+
+.model { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:4px; background:var(--paper); text-align:left; cursor:pointer }
+.model:hover,.model:focus-visible { border-color:var(--blue); color:var(--ink) }
+.model .model-detail { font-weight:600; color:var(--blue) }
+.model-dialog { max-height:calc(100dvh - 24px); overflow:auto }
+.model-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px }
+.model-head h3 { margin:0 }
+.model-dialog p { font-size:14px; line-height:1.55; color:var(--ink2) }
+.model-dialog .row { flex-wrap:wrap; margin-top:16px }
+.model-dialog button:disabled { opacity:.55; cursor:wait }

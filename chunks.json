@@ -1,0 +1,1 @@
+{"v":1,"files":{"models/Xenova/bge-small-zh-v1.5/onnx/model_quantized.onnx":{"size":24010842,"parts":27,"sha256":"15b717c382bcb518ba457b93ea6850ede7f4f1cd8937454aa06972366cd19bcc"},"vendor/ort-wasm-simd-threaded.jsep.wasm":{"size":21596019,"parts":24,"sha256":"c46655e8a94afc45338d4cb2b840475f88e5012d524509916e505079c00bfa39"}}}
