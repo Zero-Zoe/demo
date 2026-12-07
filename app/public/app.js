@@ -50,8 +50,7 @@
     let inst = null;
     try {
       if (W.Kanshan3D && has(W.Kanshan3D, 'mount') && (!has(W.Kanshan3D, 'supported') || W.Kanshan3D.supported())) {
-        canvas.hidden = false;
-        inst = W.Kanshan3D.mount(canvas, { state: 'idle' });
+        if (!reduce) inst = W.Kanshan3D.mount(canvas, { state: 'idle', poster: img }); // GIF 作加载动画，3D 就绪后无缝切换
       }
     } catch (e) { inst = null; }
     if (!inst) { canvas.hidden = true; img.hidden = false; if (reduce) img.src = './kanshan.png'; }

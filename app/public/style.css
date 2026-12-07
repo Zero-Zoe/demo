@@ -66,9 +66,10 @@ input::placeholder,textarea::placeholder { color:#637182; opacity:1 }
 .ks-head i::after { content:""; width:4px; height:4px; border:1px solid #c6d2d0; border-radius:50% }
 .ks-head .mono { color:#d2dcdb; font-size:10px; letter-spacing:.105em }
 .ks-frame { flex:1; min-height:190px; position:relative; display:grid; place-items:center; isolation:isolate; overflow:hidden; background:#e5ebe7 url("./assets/observation.svg") center / 100% 100% no-repeat }
-.ks-frame canvas,.ks-frame img { position:absolute; inset:0; margin:auto; width:100%; height:100%; object-fit:contain }
-.ks-frame canvas { transform:translateY(21%) scale(1.16) }
-.ks-frame img { width:72%; height:82% }
+/* GIF 与 3D 同尺寸叠放：先播 GIF，3D 就绪后 240ms 交叉淡入（Kanshan3D.mount 的 poster 配准） */
+.ks-stage { position:absolute; left:50%; top:50%; height:100%; aspect-ratio:1; transform:translate(-50%,-51%); isolation:isolate }
+.ks-stage > * { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+.ks-stage canvas { opacity:0 }
 .corner { position:absolute; width:9px; height:9px; border:0 solid #6a7877; z-index:1 }
 .corner.tl { top:9px; left:9px; border-width:1px 0 0 1px } .corner.tr { top:9px; right:9px; border-width:1px 1px 0 0 }
 .corner.bl { bottom:9px; left:9px; border-width:0 0 1px 1px } .corner.br { bottom:9px; right:9px; border-width:0 1px 1px 0 }
@@ -102,7 +103,8 @@ input::placeholder,textarea::placeholder { color:#637182; opacity:1 }
 .searched .example { min-height:30px; background:#fff; padding:3px 10px; border-color:var(--line); font-size:12px; color:var(--ink2) }
 .searched .example:hover,.searched .example.on { background:var(--ice); color:var(--link); border-color:#8db8ed }
 .searched .search { max-width:none }
-.searched .rail { position:sticky; top:76px; align-self:start }
+.searched .rail { position:sticky; top:76px; align-self:start; max-height:calc(100vh - 88px); overflow-y:auto; scrollbar-width:thin }
+.searched .rail > * { flex-shrink:0 } /* 窗口矮于侧栏时（如作品页 562px 预览窗）侧栏内部滚动，推荐卡不被裁掉 */
 .searched .ks-frame { min-height:134px; flex:auto }
 .searched .ks-head { padding:6px 12px }
 .searched .bubble { padding:8px 12px; font-size:12px }

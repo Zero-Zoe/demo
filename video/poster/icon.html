@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>看山闻闻 · 图标</title>
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 1024px; height: 1024px; overflow: hidden; }
+  body { position: relative; font-family: -apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Microsoft YaHei","Source Han Sans SC","Noto Sans CJK SC","Noto Sans SC",sans-serif; }
+
+  /* 底：知乎蓝 / 纸白 斜切 */
+  .bg { position: absolute; inset: 0; background: #f4f5f3; }
+  .blue { position: absolute; inset: 0; background: linear-gradient(160deg, #3a8bff 0%, #1772f6 45%, #0e58cc 100%); clip-path: polygon(0 0, 100% 0, 100% 58%, 0 86%); }
+  .grid { position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 100% 58%, 0 86%);
+    background-image: linear-gradient(rgba(255,255,255,.10) 2px, transparent 2px), linear-gradient(90deg, rgba(255,255,255,.10) 2px, transparent 2px); background-size: 64px 64px; }
+  .stripe { position: absolute; right: 0; bottom: 0; width: 100%; height: 44px; background: repeating-linear-gradient(-45deg, #121212 0 22px, transparent 22px 44px); }
+  .bracket { position: absolute; width: 96px; height: 96px; border: 14px solid #fff; }
+  .b1 { left: 56px; top: 56px; border-right: 0; border-bottom: 0; }
+  .b2 { right: 56px; top: 56px; border-left: 0; border-bottom: 0; }
+
+  /* 印章：印证 → 盖章 */
+  .seal { position: absolute; width: 300px; height: 300px; background: #c8372d; border-radius: 26px; transform: rotate(-9deg);
+    box-shadow: 0 18px 40px rgba(18,18,18,.22); display: grid; place-items: center; }
+  .seal::before { content: ""; position: absolute; inset: 18px; border: 8px solid rgba(255,255,255,.92); border-radius: 12px; }
+  .seal span { color: #fff; font-size: 196px; font-weight: 900; line-height: 1; transform: translateY(-6px); }
+
+  #cv { position: absolute; }
+
+  /* 版本 A：看山从左下探出，鼻子顶向右上的印章 */
+  .A .seal { right: 80px; top: 170px; }
+  .sniff { position: absolute; height: 22px; border-radius: 11px; background: #e0aa5e; transform-origin: left center; }
+  .s1 { left: 712px; top: 548px; width: 70px; transform: rotate(-38deg); }
+  .s2 { left: 742px; top: 590px; width: 92px; transform: rotate(-30deg); }
+  .s3 { left: 772px; top: 636px; width: 70px; transform: rotate(-22deg); }
+  .B .sniff, .C .sniff { display: none; }
+  .A #cv { left: -330px; top: 150px; width: 1300px; height: 1300px; }
+  /* 版本 B：印章居中偏上，看山小一点在下方仰头闻 */
+  .B .seal { left: 362px; top: 120px; transform: rotate(-6deg); }
+  .B #cv { left: 102px; top: 300px; width: 820px; height: 820px; }
+  /* 版本 C：纯蓝底，看山半身特写 + 印章压在鼻尖右上 */
+  .C .blue, .C .grid { clip-path: none; }
+  .C .stripe { display: none; }
+  .C .seal { right: 70px; top: 96px; width: 250px; height: 250px; }
+  .C .seal span { font-size: 160px; }
+  .C #cv { left: -260px; top: 120px; width: 1300px; height: 1300px; }
+</style>
+</head>
+<body>
+<div class="bg"></div><div class="blue"></div><div class="grid"></div><div class="stripe"></div>
+<div class="bracket b1"></div><div class="bracket b2"></div>
+<canvas id="cv" width="1300" height="1300"></canvas>
+<div class="sniff s1"></div><div class="sniff s2"></div><div class="sniff s3"></div>
+<div class="seal"><span>真</span></div>
+<script src="../../app/public/kanshan3d.js"></script>
+<script>
+  const qs = new URLSearchParams(location.search);
+  document.body.className = qs.get('v') || 'A';
+  window.ready = false;
+  Kanshan3D.mount(document.getElementById('cv'), { state: qs.get('state') || 'idle' });
+  setTimeout(() => { window.ready = true; }, 1800);
+</script>
+</body>
+</html>
